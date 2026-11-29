@@ -1,0 +1,19 @@
+meta {
+  name: List relationships of an article (hierarchical)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/worlds/{{worldId}}/articles/{{articleAId}}/relationships
+  body: none
+  auth: none
+}
+
+tests {
+  test("Status is 200", () => expect(res.getStatus()).to.equal(200));
+  test("Content-Type is application/json", () => expect(res.getHeader("content-type")).to.include("application/json"));
+  const body = res.getBody();
+  test("Contains the new relationship", () => expect(body.items.map(r => r.id)).to.include(bru.getVar("relationshipId")));
+  test("Items carry source and target", () => { expect(body.items[0].source.title).to.be.a("string"); expect(body.items[0].target.title).to.be.a("string"); });
+}

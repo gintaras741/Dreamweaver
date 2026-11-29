@@ -1,0 +1,19 @@
+meta {
+  name: Get an article (King Juozas II)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/worlds/{{valderiaId}}/articles/{{juozasId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("Status is 200", () => expect(res.getStatus()).to.equal(200));
+  test("Content-Type is application/json", () => expect(res.getHeader("content-type")).to.include("application/json"));
+  const body = res.getBody();
+  test("Is Juozas with years", () => { expect(body.title).to.equal("King Juozas II"); expect(body.startYear).to.equal(451); expect(body.endYear).to.equal(500); });
+  test("Content is a Tiptap document", () => expect(body.content.type).to.equal("doc"));
+}

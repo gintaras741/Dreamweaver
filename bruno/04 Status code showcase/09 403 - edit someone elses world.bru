@@ -1,0 +1,27 @@
+meta {
+  name: 403 - edit someone else's world
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/api/worlds/{{hollowStarsId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Hijacked",
+    "summary": ""
+  }
+}
+
+tests {
+  test("Status is 403", () => expect(res.getStatus()).to.equal(403));
+  test("Content-Type is application/problem+json", () => expect(res.getHeader("content-type")).to.include("application/problem+json"));
+}
+
+docs {
+  Hollow Stars is Tomas's public world. Mira can read it but not change it.
+}

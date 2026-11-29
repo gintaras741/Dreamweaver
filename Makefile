@@ -50,9 +50,10 @@ migration: ## Add a migration: make migration name=AddSomething
 	@if [ -z "$${name:-}" ]; then echo "Usage: make migration name=MigrationName"; exit 1; fi
 	$(EF) migrations add $(name) --output-dir Data/Migrations
 
-reset-db: ## Drop the database and re-apply migrations (the API seeds on next start)
+reset-db: ## Drop the database, re-apply migrations and seed the demo data
 	$(EF) database drop --force
 	$(EF) database update
+	dotnet run --project $(API_PROJECT) --no-launch-profile -- --seed
 
 openapi: ## Export the OpenAPI spec to docs/openapi.json and regenerate the Orval client
 	dotnet build $(API_PROJECT) -p:OpenApiGenerateDocuments=true
@@ -64,9 +65,8 @@ test: ## Backend integration tests + frontend typecheck and lint
 	npm run typecheck --prefix frontend
 	npm run lint --prefix frontend
 
-demo-api: ## Run the Postman collection with Newman against the local API
-	npx newman run postman/dreamweaver.postman_collection.json \
-		-e postman/local.postman_environment.json --insecure --reporters cli
+demo-api: ## Run the Bruno collection against the local API
+	cd bruno && npx bru run --env local --insecure
 
 up: ## Start the full production-like stack (docker-compose.yml)
 	$(COMPOSE_PROD) up -d --build --wait
