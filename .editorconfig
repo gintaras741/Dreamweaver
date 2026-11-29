@@ -23,6 +23,11 @@ csharp_prefer_braces = true:suggestion
 csharp_using_directive_placement = outside_namespace:warning
 dotnet_sort_system_directives_first = true
 
+# this is an app, not a library used from other languages
+dotnet_diagnostic.CA1716.severity = none
+# tags are lowercase on purpose
+dotnet_diagnostic.CA1308.severity = none
+
 # migrations
 [backend/Dreamweaver.Api/Data/Migrations/**.cs]
 generated_code = true
@@ -30,3 +35,4 @@ generated_code = true
 # allow underscores in test names
 [backend/Dreamweaver.Api.Tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1861.severity = none
