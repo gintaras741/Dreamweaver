@@ -1,8 +1,2620 @@
 {
   "openapi": "3.1.1",
   "info": {
-    "title": "Dreamweaver.Api | v1",
-    "version": "1.0.0"
+    "title": "Dreamweaver API",
+    "description": "REST API for Dreamweaver, a world-building platform. Worlds contain articles, and articles are connected by typed relationships (World → Article → Relationship).\n\nErrors use RFC 9457 problem details (`application/problem+json`). 400 means the request couldn't be read (bad JSON, wrong types); 422 means it was read but the values are invalid. Every resource has permission-aware `_links`.",
+    "version": "v1"
   },
-  "paths": { }
+  "paths": {
+    "/api/worlds": {
+      "get": {
+        "tags": [
+          "Worlds"
+        ],
+        "summary": "List worlds",
+        "description": "Paginated. `scope=public` (default) lists public worlds, `scope=mine` the caller's own worlds\r\n(requires sign-in) and `scope=all` every world (admins only).",
+        "operationId": "ListWorlds",
+        "parameters": [
+          {
+            "name": "Scope",
+            "in": "query",
+            "description": "public (default), mine (signed in) or all (admin only).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Search",
+            "in": "query",
+            "description": "Matches name or summary.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Genre",
+            "in": "query",
+            "description": "Exact genre, case-insensitive.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Sort",
+            "in": "query",
+            "description": "updated (default, newest first) or name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "description": "1-based page number.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "description": "Items per page, 1–100.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of worlds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfWorldSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query value has the wrong type, e.g. `page=abc`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`scope=mine` or `scope=all` without signing in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`scope=all` as a non-admin.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A query value is out of range or not one of the allowed values.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Worlds"
+        ],
+        "summary": "Create a world",
+        "description": "The caller becomes the owner.",
+        "requestBody": {
+          "description": "The new world.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorldRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorldRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created. The `Location` header points at the new world.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorldDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is missing or isn't valid JSON of the right shape.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "One or more fields are invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/worlds/{worldId}": {
+      "get": {
+        "tags": [
+          "Worlds"
+        ],
+        "summary": "Get a world",
+        "description": "World details with article / relationship counts and the owner.",
+        "operationId": "GetWorld",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "description": "World id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The world.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorldDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The world doesn't exist, or it is private and the caller may not see it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Worlds"
+        ],
+        "summary": "Update a world",
+        "description": "Replaces every editable field. Only the owner or an admin may do this.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "description": "World id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The new values.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorldRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorldRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated world.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorldDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is missing or isn't valid JSON of the right shape.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not the owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The world doesn't exist or isn't visible to the caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "One or more fields are invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Worlds"
+        ],
+        "summary": "Delete a world",
+        "description": "Also deletes every article and relationship in it.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "description": "World id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not the owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The world doesn't exist or isn't visible to the caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/worlds/{worldId}/articles/{articleId}/relationships": {
+      "get": {
+        "tags": [
+          "Relationships"
+        ],
+        "summary": "List the relationships of an article",
+        "description": "Paginated. Each item has compact `source` and `target` articles and a `direction` relative to the\r\narticle in the URL.",
+        "operationId": "ListRelationships",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "description": "World id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "articleId",
+            "in": "path",
+            "description": "Article id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Direction",
+            "in": "query",
+            "description": "both (default), outgoing or incoming, relative to the article in the URL.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "description": "1-based page number.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "description": "Items per page, 1–100.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of relationships.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfRelationshipDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query value has the wrong type, e.g. `page=abc`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The world or article doesn't exist or isn't visible to the caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A query value is out of range or not one of the allowed values.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Relationships"
+        ],
+        "summary": "Create a relationship",
+        "description": "The article in the URL becomes the source.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "description": "World id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "articleId",
+            "in": "path",
+            "description": "Source article id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Target, type and optional details.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationshipRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationshipRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationshipRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created. The `Location` header points at the new relationship.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationshipDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is missing or isn't valid JSON of the right shape.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not the owner of the world.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The world or source article doesn't exist or isn't visible to the caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The same source, target and type already exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid fields, the target is the source itself, or the target is in another world.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/worlds/{worldId}/articles/{articleId}/relationships/{relationshipId}": {
+      "get": {
+        "tags": [
+          "Relationships"
+        ],
+        "summary": "Get a relationship",
+        "description": "The relationship must involve the article in the URL, as source or target.",
+        "operationId": "GetRelationship",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "description": "World id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "articleId",
+            "in": "path",
+            "description": "Article id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "relationshipId",
+            "in": "path",
+            "description": "Relationship id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The relationship.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationshipDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, isn't visible, or doesn't involve this article.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Relationships"
+        ],
+        "summary": "Update a relationship",
+        "description": "Replaces every editable field. The source can't change; the target can. Use the source article's URL.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "description": "World id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "articleId",
+            "in": "path",
+            "description": "Source article id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "relationshipId",
+            "in": "path",
+            "description": "Relationship id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The new values.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationshipRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationshipRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationshipRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated relationship.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationshipDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is missing or isn't valid JSON of the right shape.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not the owner of the world.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, isn't visible, or this article isn't its source.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The same source, target and type already exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid fields, the target is the source itself, or the target is in another world.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Relationships"
+        ],
+        "summary": "Delete a relationship",
+        "description": "Use the source article's URL.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "description": "World id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "articleId",
+            "in": "path",
+            "description": "Source article id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "relationshipId",
+            "in": "path",
+            "description": "Relationship id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not the owner of the world.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, isn't visible, or this article isn't its source.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/worlds/{worldId}/graph": {
+      "get": {
+        "tags": [
+          "Graph"
+        ],
+        "summary": "Get the relationship graph of a world",
+        "description": "All articles as nodes and all relationships as edges. Same visibility rules as the world.",
+        "operationId": "GetWorldGraph",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "description": "World id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The graph.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The world doesn't exist or isn't visible to the caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/dashboard": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Get my dashboard",
+        "description": "Aggregated resource built from several entities: the user, their worlds (with article and\r\nrelationship counts), the 5 most recently edited articles across those worlds, and totals.",
+        "operationId": "GetDashboard",
+        "responses": {
+          "200": {
+            "description": "The dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/worlds/{worldId}/articles": {
+      "get": {
+        "tags": [
+          "Articles"
+        ],
+        "summary": "List the articles of a world",
+        "description": "Paginated. List items leave out `content`; fetch a single article to get it.",
+        "operationId": "ListArticles",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "description": "World id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Type",
+            "in": "query",
+            "description": "Only articles of this type (Character, Place, Event, Organisation, Item, Lore).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Search",
+            "in": "query",
+            "description": "Matches title, summary or tags.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Tag",
+            "in": "query",
+            "description": "Only articles with this exact tag.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Sort",
+            "in": "query",
+            "description": "title (default), updated (newest first) or startYear (earliest first).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "description": "1-based page number.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "description": "Items per page, 1–100.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "ParsedType",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ArticleType"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of articles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfArticleSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query value has the wrong type, e.g. `page=abc`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The world doesn't exist or isn't visible to the caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A query value is out of range or not one of the allowed values.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Articles"
+        ],
+        "summary": "Create an article",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "description": "World id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The new article.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created. The `Location` header points at the new article.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is missing or isn't valid JSON of the right shape.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not the owner of the world.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The world doesn't exist or isn't visible to the caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another article in this world already has this title.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "One or more fields are invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/worlds/{worldId}/articles/{articleId}": {
+      "get": {
+        "tags": [
+          "Articles"
+        ],
+        "summary": "Get an article",
+        "description": "The full article, including its Tiptap `content`.",
+        "operationId": "GetArticle",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "description": "World id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "articleId",
+            "in": "path",
+            "description": "Article id. Must belong to the world in the URL.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The article.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The world or article doesn't exist, isn't visible, or the article belongs to another world.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Articles"
+        ],
+        "summary": "Update an article",
+        "description": "Replaces every editable field.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "description": "World id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "articleId",
+            "in": "path",
+            "description": "Article id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The new values.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated article.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is missing or isn't valid JSON of the right shape.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not the owner of the world.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The world or article doesn't exist or isn't visible to the caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another article in this world already has this title.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "One or more fields are invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Articles"
+        ],
+        "summary": "Delete an article",
+        "description": "Also deletes its relationships in both directions.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "description": "World id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "articleId",
+            "in": "path",
+            "description": "Article id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not the owner of the world.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The world or article doesn't exist or isn't visible to the caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ArticleDto": {
+        "required": [
+          "id",
+          "worldId",
+          "title",
+          "type",
+          "summary",
+          "content",
+          "startYear",
+          "endYear",
+          "tags",
+          "coverImageUrl",
+          "relationshipCount",
+          "createdAt",
+          "updatedAt",
+          "_links"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "worldId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ArticleType"
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "content": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "startYear": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "endYear": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "coverImageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "relationshipCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        },
+        "description": "A full article, including its Tiptap content."
+      },
+      "ArticleRefDto": {
+        "required": [
+          "id",
+          "title",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ArticleType"
+          }
+        },
+        "description": "Compact article reference used inside relationships and the graph."
+      },
+      "ArticleRequest": {
+        "required": [
+          "title",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "examples": [
+              "King Juozas II"
+            ],
+            "type": "string",
+            "description": "Title, 1–150 characters, unique within the world (ignoring case)."
+          },
+          "type": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Article type.",
+                "examples": [
+                  "Character"
+                ],
+                "$ref": "#/components/schemas/ArticleType"
+              }
+            ]
+          },
+          "summary": {
+            "examples": [
+              "The last king of Valderia to ride into battle himself."
+            ],
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One or two sentences, up to 300 characters."
+          },
+          "content": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Tiptap document (an object with \"type\": \"doc\"), up to 200 KB. Defaults to an empty document.",
+                "examples": [
+                  {
+                    "type": "doc",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Juozas was crowned at twenty-five."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "startYear": {
+            "examples": [
+              451
+            ],
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "In-world start year (born / founded / began).",
+            "format": "int32"
+          },
+          "endYear": {
+            "examples": [
+              500
+            ],
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "In-world end year (died / dissolved / ended). Can't be before StartYear.",
+            "format": "int32"
+          },
+          "tags": {
+            "examples": [
+              [
+                "royalty",
+                "house vardas"
+              ]
+            ],
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 10 tags, each up to 30 characters. Stored in lowercase."
+          },
+          "coverImageUrl": {
+            "examples": [
+              "/images/seed/valderia-juozas-ii.jpg"
+            ],
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "http(s) URL or a site path starting with '/'."
+          }
+        },
+        "description": "Body for creating or replacing an article."
+      },
+      "ArticleSummaryDto": {
+        "required": [
+          "id",
+          "worldId",
+          "title",
+          "type",
+          "summary",
+          "startYear",
+          "endYear",
+          "tags",
+          "coverImageUrl",
+          "updatedAt",
+          "_links"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "worldId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ArticleType"
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startYear": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "endYear": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "coverImageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        },
+        "description": "An article in a list (without its content)."
+      },
+      "ArticleType": {
+        "enum": [
+          "Character",
+          "Place",
+          "Event",
+          "Organisation",
+          "Item",
+          "Lore"
+        ]
+      },
+      "DashboardDto": {
+        "required": [
+          "user",
+          "worlds",
+          "recentArticles",
+          "totals",
+          "_links"
+        ],
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/UserDto"
+          },
+          "worlds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardWorldDto"
+            }
+          },
+          "recentArticles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecentArticleDto"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/DashboardTotalsDto"
+          },
+          "_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        },
+        "description": "The signed-in member's dashboard. Built from several entities at once: the user, their worlds,\r\ntheir articles and the relationship counts."
+      },
+      "DashboardTotalsDto": {
+        "required": [
+          "worlds",
+          "articles",
+          "relationships"
+        ],
+        "type": "object",
+        "properties": {
+          "worlds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "articles": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "relationships": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DashboardWorldDto": {
+        "required": [
+          "id",
+          "name",
+          "visibility",
+          "accentColor",
+          "coverImageUrl",
+          "articleCount",
+          "relationshipCount",
+          "lastUpdatedAt",
+          "_links"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/WorldVisibility"
+          },
+          "accentColor": {
+            "type": "string"
+          },
+          "coverImageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "articleCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "relationshipCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastUpdatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        },
+        "description": "One of the caller's worlds, with activity numbers."
+      },
+      "GraphDto": {
+        "required": [
+          "nodes",
+          "edges"
+        ],
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GraphNodeDto"
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GraphEdgeDto"
+            }
+          }
+        },
+        "description": "Every article and relationship of a world."
+      },
+      "GraphEdgeDto": {
+        "required": [
+          "id",
+          "source",
+          "target",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "description": "A graph edge: one relationship, from source to target."
+      },
+      "GraphNodeDto": {
+        "required": [
+          "id",
+          "title",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ArticleType"
+          }
+        },
+        "description": "A graph node: one article."
+      },
+      "JsonElement": { },
+      "Link": {
+        "required": [
+          "href",
+          "method"
+        ],
+        "type": "object",
+        "properties": {
+          "href": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          }
+        },
+        "description": "A hypermedia link: where to send the request and with which HTTP method."
+      },
+      "PagedResponseOfArticleSummaryDto": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "_links"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArticleSummaryDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        },
+        "description": "Response envelope for every list endpoint."
+      },
+      "PagedResponseOfRelationshipDto": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "_links"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelationshipDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        },
+        "description": "Response envelope for every list endpoint."
+      },
+      "PagedResponseOfWorldSummaryDto": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "_links"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorldSummaryDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        },
+        "description": "Response envelope for every list endpoint."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RecentArticleDto": {
+        "required": [
+          "id",
+          "worldId",
+          "worldName",
+          "title",
+          "type",
+          "updatedAt",
+          "_links"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "worldId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "worldName": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ArticleType"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        },
+        "description": "A recently edited article and the world it belongs to."
+      },
+      "RelationshipDirection": {
+        "enum": [
+          "Outgoing",
+          "Incoming"
+        ]
+      },
+      "RelationshipDto": {
+        "required": [
+          "id",
+          "worldId",
+          "type",
+          "description",
+          "startYear",
+          "endYear",
+          "source",
+          "target",
+          "direction",
+          "createdAt",
+          "updatedAt",
+          "_links"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "worldId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startYear": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "endYear": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ArticleRefDto"
+          },
+          "target": {
+            "$ref": "#/components/schemas/ArticleRefDto"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/RelationshipDirection"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        },
+        "description": "A relationship as seen from one of its two articles."
+      },
+      "RelationshipRequest": {
+        "required": [
+          "targetArticleId",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "targetArticleId": {
+            "examples": [
+              "c0000000-0000-0000-0000-000000000002"
+            ],
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The other article. Must be in the same world and not the source itself.",
+            "format": "uuid"
+          },
+          "type": {
+            "examples": [
+              "ruled"
+            ],
+            "type": "string",
+            "description": "Relationship type, 2–64 characters. Stored in lowercase, e.g. \"born_in\" becomes \"born in\"."
+          },
+          "description": {
+            "examples": [
+              "Crowned after his father's death at the Long Table."
+            ],
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional note, up to 500 characters."
+          },
+          "startYear": {
+            "examples": [
+              476
+            ],
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "In-world year the relationship started.",
+            "format": "int32"
+          },
+          "endYear": {
+            "examples": [
+              499
+            ],
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "In-world year it ended. Can't be before StartYear.",
+            "format": "int32"
+          }
+        },
+        "description": "Body for creating or replacing a relationship. The source is always the article in the URL."
+      },
+      "UserDto": {
+        "required": [
+          "id",
+          "email",
+          "displayName",
+          "role",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A user account."
+      },
+      "UserRefDto": {
+        "required": [
+          "id",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "description": "Compact user reference, e.g. a world's owner."
+      },
+      "UserRole": {
+        "enum": [
+          "Member",
+          "Admin"
+        ]
+      },
+      "ValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "WorldDto": {
+        "required": [
+          "id",
+          "name",
+          "summary",
+          "description",
+          "genre",
+          "visibility",
+          "accentColor",
+          "coverImageUrl",
+          "owner",
+          "articleCount",
+          "relationshipCount",
+          "createdAt",
+          "updatedAt",
+          "_links"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "genre": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/WorldVisibility"
+          },
+          "accentColor": {
+            "type": "string"
+          },
+          "coverImageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "owner": {
+            "$ref": "#/components/schemas/UserRefDto"
+          },
+          "articleCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "relationshipCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        },
+        "description": "Full world details."
+      },
+      "WorldRequest": {
+        "required": [
+          "name",
+          "summary"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "examples": [
+              "Valderia"
+            ],
+            "type": "string",
+            "description": "World name, 2–100 characters."
+          },
+          "summary": {
+            "examples": [
+              "A river kingdom held together by an old crown and older grudges."
+            ],
+            "type": "string",
+            "description": "Short pitch shown on cards, up to 300 characters."
+          },
+          "description": {
+            "examples": [
+              "Valderia sits where the Ash and the Vael rivers meet."
+            ],
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Longer description (plain text or markdown), up to 5000 characters."
+          },
+          "genre": {
+            "examples": [
+              "high fantasy"
+            ],
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text genre, up to 50 characters."
+          },
+          "visibility": {
+            "description": "Public worlds are visible to everyone. Defaults to Private.",
+            "examples": [
+              "Public"
+            ],
+            "$ref": "#/components/schemas/WorldVisibility"
+          },
+          "accentColor": {
+            "examples": [
+              "#7A2E2E"
+            ],
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hex colour used to tint the world's pages. Defaults to #7A2E2E."
+          },
+          "coverImageUrl": {
+            "examples": [
+              "/images/seed/valderia.jpg"
+            ],
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "http(s) URL or a site path starting with '/'."
+          }
+        },
+        "description": "Body for creating or replacing a world."
+      },
+      "WorldSummaryDto": {
+        "required": [
+          "id",
+          "name",
+          "summary",
+          "genre",
+          "visibility",
+          "accentColor",
+          "coverImageUrl",
+          "owner",
+          "articleCount",
+          "relationshipCount",
+          "updatedAt",
+          "_links"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "genre": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/WorldVisibility"
+          },
+          "accentColor": {
+            "type": "string"
+          },
+          "coverImageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "owner": {
+            "$ref": "#/components/schemas/UserRefDto"
+          },
+          "articleCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "relationshipCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "_links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        },
+        "description": "A world as shown in lists and on cards."
+      },
+      "WorldVisibility": {
+        "enum": [
+          "Private",
+          "Public"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Worlds"
+    },
+    {
+      "name": "Relationships"
+    },
+    {
+      "name": "Graph"
+    },
+    {
+      "name": "Dashboard"
+    },
+    {
+      "name": "Articles"
+    }
+  ]
 }

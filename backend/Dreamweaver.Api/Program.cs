@@ -1,14 +1,131 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
+using Dreamweaver.Api.Common;
+using Dreamweaver.Api.Data;
+using Dreamweaver.Api.Data.Seed;
+using Dreamweaver.Api.Features.Articles;
+using Dreamweaver.Api.Features.Auth;
+using Dreamweaver.Api.Features.Dashboard;
+using Dreamweaver.Api.Features.Graph;
+using Dreamweaver.Api.Features.Relationships;
+using Dreamweaver.Api.Features.Users;
+using Dreamweaver.Api.Features.Worlds;
+using FluentValidation;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Scalar.AspNetCore;
+using Serilog;
+
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
-builder.Services.AddOpenApi();
+// Logging
+builder.Services.AddSerilog((services, logger) => logger
+    .ReadFrom.Configuration(builder.Configuration)
+    .ReadFrom.Services(services)
+    .Enrich.FromLogContext()
+    .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture));
+
+// Database. The connection string is read lazily so tests can override it.
+builder.Services.AddDbContext<AppDbContext>((services, options) => options
+    .UseNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString("Default"))
+    .UseSnakeCaseNamingConvention());
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.Configure<DatabaseOptions>(builder.Configuration.GetSection(DatabaseOptions.Section));
+builder.Services.Configure<SeedOptions>(builder.Configuration.GetSection(SeedOptions.Section));
+builder.Services.AddScoped<DatabaseSeeder>();
+
+// Identity: user store and password hashing only. Tokens are issued by our own service, not cookies.
+builder.Services
+    .AddIdentityCore<AppUser>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 8;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+    })
+    .AddEntityFrameworkStores<AppDbContext>();
+
+// Current user. TEMPORARY: a fixed seeded user until JWT authentication replaces it.
+builder.Services.Configure<DevelopmentUserOptions>(builder.Configuration.GetSection(DevelopmentUserOptions.Section));
+builder.Services.AddScoped<ICurrentUser, DevelopmentCurrentUser>();
+builder.Services.AddScoped<IWorldAuthorization, WorldAuthorization>();
+
+// Features
+builder.Services.AddScoped<WorldAccess>();
+builder.Services.AddScoped<WorldLinks>();
+builder.Services.AddScoped<ArticleLinks>();
+builder.Services.AddScoped<RelationshipLinks>();
+builder.Services.AddScoped<IWorldService, WorldService>();
+builder.Services.AddScoped<IArticleService, ArticleService>();
+builder.Services.AddScoped<IRelationshipService, RelationshipService>();
+builder.Services.AddScoped<IGraphService, GraphService>();
+builder.Services.AddScoped<IDashboardService, DashboardService>();
+
+// Validation: everything goes through FluentValidation (422). Field names match the JSON (camelCase).
+ValidatorOptions.Global.DefaultRuleLevelCascadeMode = CascadeMode.Stop;
+ValidatorOptions.Global.PropertyNameResolver = (_, member, _) =>
+    member is null ? null : System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(member.Name);
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+
+builder.Services
+    .AddControllers(options =>
+    {
+        // No implicit [Required] for non-nullable properties: missing fields are a 422 from the validators, not a 400.
+        options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+
+        // DataAnnotations don't validate anything here. [Required] on request DTOs only marks fields as required in OpenAPI.
+        options.ModelValidatorProviders.Clear();
+        options.Filters.Add<FluentValidationFilter>();
+    })
+    .AddJsonOptions(options => ConfigureJson(options.JsonSerializerOptions))
+    .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ModelBindingErrors.BadRequest);
+
+// Used by the OpenAPI generator when it builds schemas.
+builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
+
+// Errors: RFC 9457 ProblemDetails for everything, including 404s for unknown routes.
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
+builder.Services.AddOpenApi(options => options.AddDocumentTransformer<DocumentInfoTransformer>());
 
 var app = builder.Build();
 
+// `dotnet run -- --seed` migrates and seeds an empty database, then exits (used by `make reset-db`).
+if (args.Contains("--seed"))
+{
+    await DatabaseInitializer.InitializeAsync(app.Services, forceSeed: true, CancellationToken.None);
+    return;
+}
+
+await DatabaseInitializer.InitializeAsync(app.Services, forceSeed: false, CancellationToken.None);
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseSerilogRequestLogging();
+
 app.MapOpenApi("/api/openapi/{documentName}.json");
+app.MapScalarApiReference("/api/docs", options => options
+    .WithTitle("Dreamweaver API")
+    .WithOpenApiRoutePattern("/api/openapi/{documentName}.json"));
+app.MapHealthChecks("/api/health");
 app.MapControllers();
 
 await app.RunAsync();
+
+static void ConfigureJson(System.Text.Json.JsonSerializerOptions json)
+{
+    // Enums are strings in both directions; numbers like "type": 3 are rejected.
+    json.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+
+    // "startYear": "500" is a type error (400), not a number.
+    json.NumberHandling = JsonNumberHandling.Strict;
+}
 
 // for WebApplicationFactory in tests
 public partial class Program;
