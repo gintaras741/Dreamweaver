@@ -1,0 +1,17 @@
+meta {
+  name: 422 - unknown sort
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/worlds?sort=popularity
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 422", () => expect(res.getStatus()).to.equal(422));
+  test("Content-Type is application/problem+json", () => expect(res.getHeader("content-type")).to.include("application/problem+json"));
+  test("Lists the allowed values", () => expect(res.getBody().errors.sort[0]).to.include("updated, name"));
+}

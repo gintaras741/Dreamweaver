@@ -1,0 +1,26 @@
+meta {
+  name: Update a relationship
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/worlds/{{worldId}}/articles/{{articleAId}}/relationships/{{relationshipId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "targetArticleId": "{{articleBId}}",
+    "type": "lives in",
+    "description": "Never left.",
+    "startYear": 1180
+  }
+}
+
+tests {
+  test("Status is 200", () => expect(res.getStatus()).to.equal(200));
+  test("Content-Type is application/json", () => expect(res.getHeader("content-type")).to.include("application/json"));
+  test("Type updated", () => expect(res.getBody().type).to.equal("lives in"));
+}

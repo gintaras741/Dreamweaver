@@ -1,0 +1,27 @@
+meta {
+  name: Logout
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/auth/logout
+  body: none
+  auth: inherit
+}
+
+headers {
+  Cookie: dreamweaver_refresh={{refreshCookie}}
+}
+
+tests {
+  test("Status is 204", () => expect(res.getStatus()).to.equal(204));
+  test("Refresh cookie is cleared", () => {
+    const cookie = [].concat(res.getHeader("set-cookie") || []).find(c => c.startsWith("dreamweaver_refresh="));
+    expect(cookie).to.match(/^dreamweaver_refresh=;/);
+  });
+}
+
+docs {
+  Revokes the refresh token from the cookie and puts the access token (from the Authorization header) on the denylist.
+}

@@ -1,0 +1,17 @@
+meta {
+  name: Current user
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/auth/me
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200", () => expect(res.getStatus()).to.equal(200));
+  test("Content-Type is application/json", () => expect(res.getHeader("content-type")).to.include("application/json"));
+  test("Is Mira", () => { expect(res.getBody().email).to.equal("mira@dreamweaver.dev"); expect(res.getBody().role).to.equal("Member"); });
+}

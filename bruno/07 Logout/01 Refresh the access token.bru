@@ -1,0 +1,38 @@
+meta {
+  name: Refresh the access token
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/auth/refresh
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: dreamweaver_refresh={{refreshCookie}}
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    bru.setVar("accessToken", res.getBody().accessToken);
+    const cookie = [].concat(res.getHeader("set-cookie") || []).find(c => c.startsWith("dreamweaver_refresh="));
+    if (cookie) {
+      bru.setVar("previousRefreshCookie", bru.getVar("refreshCookie"));
+      bru.setVar("refreshCookie", cookie.split(";")[0].substring("dreamweaver_refresh=".length));
+    }
+  }
+}
+
+tests {
+  test("Status is 200", () => expect(res.getStatus()).to.equal(200));
+  test("Content-Type is application/json", () => expect(res.getHeader("content-type")).to.include("application/json"));
+  test("New access token", () => expect(res.getBody().accessToken).to.be.a("string"));
+  test("Refresh token was rotated", () => expect(bru.getVar("refreshCookie")).to.not.equal(bru.getVar("previousRefreshCookie")));
+}
+
+docs {
+  Sends the refresh cookie from the login. The response has a new access token and a new refresh cookie;
+  the old refresh token stops working (rotation).
+}

@@ -1,0 +1,20 @@
+meta {
+  name: List public worlds
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/worlds
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200", () => expect(res.getStatus()).to.equal(200));
+  test("Content-Type is application/json", () => expect(res.getHeader("content-type")).to.include("application/json"));
+  const body = res.getBody();
+  test("Has items and paging", () => { expect(body.items).to.be.an("array").that.is.not.empty; expect(body.totalCount).to.be.above(0); });
+  test("Only public worlds", () => body.items.forEach(w => expect(w.visibility).to.equal("Public")));
+  test("Has _links.self", () => expect(body._links.self.href).to.include("/api/worlds"));
+}

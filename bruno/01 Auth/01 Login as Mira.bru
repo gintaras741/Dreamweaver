@@ -1,0 +1,46 @@
+meta {
+  name: Login as Mira
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{miraEmail}}",
+    "password": "{{miraPassword}}"
+  }
+}
+
+script:post-response {
+  const body = res.getBody();
+  bru.setVar("accessToken", body.accessToken);
+  const cookie = [].concat(res.getHeader("set-cookie") || []).find(c => c.startsWith("dreamweaver_refresh="));
+  if (cookie) {
+    bru.setVar("refreshCookieHeader", cookie);
+    bru.setVar("refreshCookie", cookie.split(";")[0].substring("dreamweaver_refresh=".length));
+  }
+}
+
+tests {
+  test("Status is 200", () => expect(res.getStatus()).to.equal(200));
+  test("Content-Type is application/json", () => expect(res.getHeader("content-type")).to.include("application/json"));
+  const body = res.getBody();
+  test("Access token in the body, no 2FA step", () => { expect(body.accessToken).to.be.a("string"); expect(body.requiresTwoFactor).to.equal(false); expect(body.expiresIn).to.equal(900); });
+  const payload = JSON.parse(atob(body.accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+  test("Role is inside the token", () => expect(payload.role).to.equal("Member"));
+  test("Token has sub, jti, exp, iss, aud", () => ["sub", "jti", "exp", "iat", "iss", "aud", "email", "name"].forEach(c => expect(payload).to.have.property(c)));
+  const cookie = bru.getVar("refreshCookieHeader") || "";
+  test("Refresh cookie is HttpOnly, Secure, SameSite=Strict, path /api/auth", () => {
+    const c = cookie.toLowerCase();
+    expect(c).to.include("httponly");
+    expect(c).to.include("secure");
+    expect(c).to.include("samesite=strict");
+    expect(c).to.include("path=/api/auth");
+  });
+}

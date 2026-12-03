@@ -1,0 +1,31 @@
+meta {
+  name: 403 - Tomas edits Mira's world
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/api/worlds/{{worldId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tomasToken}}
+}
+
+body:json {
+  {
+    "name": "Hijacked",
+    "summary": ""
+  }
+}
+
+tests {
+  test("Status is 403", () => expect(res.getStatus()).to.equal(403));
+  test("Content-Type is application/problem+json", () => expect(res.getHeader("content-type")).to.include("application/problem+json"));
+}
+
+docs {
+  The demo world is public and owned by Mira. Tomas is signed in and can read it, but not change it.
+}

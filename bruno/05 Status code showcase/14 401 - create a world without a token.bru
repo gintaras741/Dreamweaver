@@ -1,0 +1,24 @@
+meta {
+  name: 401 - create a world without a token
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/api/worlds
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Anonymous world",
+    "summary": ""
+  }
+}
+
+tests {
+  test("Status is 401", () => expect(res.getStatus()).to.equal(401));
+  test("Content-Type is application/problem+json", () => expect(res.getHeader("content-type")).to.include("application/problem+json"));
+  test("Asks for a Bearer token", () => expect(res.getHeader("www-authenticate")).to.include("Bearer"));
+}

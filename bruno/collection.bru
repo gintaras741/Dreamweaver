@@ -1,4 +1,13 @@
+auth {
+  mode: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
 docs {
   Runs every endpoint and the main status codes against the seeded database.
+  Requests use Mira's access token (set by "01 Auth") unless they say otherwise.
   Creates its own world and deletes it at the end, so it can run repeatedly.
 }

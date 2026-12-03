@@ -1,0 +1,23 @@
+meta {
+  name: 200 - dashboard (aggregated resource)
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/me/dashboard
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200", () => expect(res.getStatus()).to.equal(200));
+  test("Content-Type is application/json", () => expect(res.getHeader("content-type")).to.include("application/json"));
+  const body = res.getBody();
+  test("Built from user, worlds and articles", () => {
+    expect(body.user.email).to.be.a("string");
+    expect(body.worlds).to.be.an("array").that.is.not.empty;
+    expect(body.recentArticles.length).to.be.within(1, 5);
+    expect(body.totals.articles).to.be.above(0);
+  });
+}

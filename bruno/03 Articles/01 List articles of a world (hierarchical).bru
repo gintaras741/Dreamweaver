@@ -1,0 +1,19 @@
+meta {
+  name: List articles of a world (hierarchical)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/worlds/{{valderiaId}}/articles
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200", () => expect(res.getStatus()).to.equal(200));
+  test("Content-Type is application/json", () => expect(res.getHeader("content-type")).to.include("application/json"));
+  const body = res.getBody();
+  test("All belong to Valderia", () => body.items.forEach(a => expect(a.worldId).to.equal(bru.getEnvVar("valderiaId"))));
+  test("List items have no content", () => expect(body.items[0]).to.not.have.property("content"));
+}

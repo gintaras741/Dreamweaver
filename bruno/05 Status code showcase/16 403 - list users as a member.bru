@@ -1,0 +1,16 @@
+meta {
+  name: 403 - list users as a member
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/users
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 403", () => expect(res.getStatus()).to.equal(403));
+  test("Content-Type is application/problem+json", () => expect(res.getHeader("content-type")).to.include("application/problem+json"));
+}

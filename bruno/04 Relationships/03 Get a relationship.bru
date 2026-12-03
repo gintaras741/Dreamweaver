@@ -1,0 +1,19 @@
+meta {
+  name: Get a relationship
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/worlds/{{worldId}}/articles/{{articleAId}}/relationships/{{relationshipId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200", () => expect(res.getStatus()).to.equal(200));
+  test("Content-Type is application/json", () => expect(res.getHeader("content-type")).to.include("application/json"));
+  const body = res.getBody();
+  test("Is the created relationship", () => expect(body.id).to.equal(bru.getVar("relationshipId")));
+  test("Has update link", () => expect(body._links.update.method).to.equal("PUT"));
+}

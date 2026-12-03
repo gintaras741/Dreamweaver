@@ -1,0 +1,16 @@
+meta {
+  name: Deleted world is gone (404)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/worlds/{{worldId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 404", () => expect(res.getStatus()).to.equal(404));
+  test("Content-Type is application/problem+json", () => expect(res.getHeader("content-type")).to.include("application/problem+json"));
+}

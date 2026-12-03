@@ -1,0 +1,28 @@
+meta {
+  name: 401 - tampered token
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/api/auth/me
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tamperedToken}}
+}
+
+script:pre-request {
+  // Change one character in the middle of the signature of Mira's real token.
+  const token = bru.getVar("accessToken");
+  const dot = token.lastIndexOf(".");
+  const i = dot + Math.floor((token.length - dot) / 2);
+  bru.setVar("tamperedToken", token.substring(0, i) + (token[i] === "A" ? "B" : "A") + token.substring(i + 1));
+}
+
+tests {
+  test("Status is 401", () => expect(res.getStatus()).to.equal(401));
+  test("Content-Type is application/problem+json", () => expect(res.getHeader("content-type")).to.include("application/problem+json"));
+}

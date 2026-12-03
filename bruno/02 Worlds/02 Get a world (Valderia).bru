@@ -1,0 +1,23 @@
+meta {
+  name: Get a world (Valderia)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/worlds/{{valderiaId}}
+  body: none
+  auth: inherit
+}
+
+vars:pre-request {
+  baseUrl: https://localhost:5001
+}
+
+tests {
+  test("Status is 200", () => expect(res.getStatus()).to.equal(200));
+  test("Content-Type is application/json", () => expect(res.getHeader("content-type")).to.include("application/json"));
+  const body = res.getBody();
+  test("Is Valderia with counts", () => { expect(body.name).to.equal("Valderia"); expect(body.articleCount).to.be.above(0); expect(body.relationshipCount).to.be.above(0); });
+  test("Owner sees update and delete links", () => { expect(body._links.update.method).to.equal("PUT"); expect(body._links.delete.method).to.equal("DELETE"); });
+}
