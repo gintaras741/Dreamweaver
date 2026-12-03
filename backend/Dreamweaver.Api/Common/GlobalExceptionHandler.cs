@@ -20,6 +20,7 @@ public sealed partial class GlobalExceptionHandler(
         {
             BadHttpRequestException badRequest => (badRequest.StatusCode, "Bad request"),
             DbUpdateException dbUpdate when DbErrors.IsUniqueViolation(dbUpdate) => (StatusCodes.Status409Conflict, "Conflict"),
+            DbUpdateException dbUpdate when DbErrors.IsForeignKeyViolation(dbUpdate) => (StatusCodes.Status409Conflict, "A referenced resource no longer exists"),
             OperationCanceledException when httpContext.RequestAborted.IsCancellationRequested => (499, "Client closed request"),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred"),
         };

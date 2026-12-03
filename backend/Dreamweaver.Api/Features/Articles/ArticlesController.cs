@@ -1,4 +1,5 @@
 using Dreamweaver.Api.Common;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using static Dreamweaver.Api.Common.ApiContentTypes;
 
@@ -48,6 +49,7 @@ public sealed class ArticlesController(IArticleService articles) : ControllerBas
     /// <response code="404">The world doesn't exist or isn't visible to the caller.</response>
     /// <response code="409">Another article in this world already has this title.</response>
     /// <response code="422">One or more fields are invalid.</response>
+    [Authorize]
     [HttpPost]
     [ProducesResponseType<ArticleDto>(StatusCodes.Status201Created, Json)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, ProblemJson)]
@@ -73,6 +75,7 @@ public sealed class ArticlesController(IArticleService articles) : ControllerBas
     /// <response code="404">The world or article doesn't exist or isn't visible to the caller.</response>
     /// <response code="409">Another article in this world already has this title.</response>
     /// <response code="422">One or more fields are invalid.</response>
+    [Authorize]
     [HttpPut("{articleId:guid}")]
     [ProducesResponseType<ArticleDto>(StatusCodes.Status200OK, Json)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, ProblemJson)]
@@ -92,6 +95,7 @@ public sealed class ArticlesController(IArticleService articles) : ControllerBas
     /// <response code="401">Not signed in.</response>
     /// <response code="403">Signed in, but not the owner of the world.</response>
     /// <response code="404">The world or article doesn't exist or isn't visible to the caller.</response>
+    [Authorize]
     [HttpDelete("{articleId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, ProblemJson)]

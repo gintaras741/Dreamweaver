@@ -1,5 +1,6 @@
 using Dreamweaver.Api.Common;
 using Dreamweaver.Api.Features.Articles;
+using Dreamweaver.Api.Features.Auth;
 using Dreamweaver.Api.Features.Relationships;
 using Dreamweaver.Api.Features.Users;
 using Dreamweaver.Api.Features.Worlds;
@@ -21,6 +22,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimePro
     public DbSet<Article> Articles => Set<Article>();
 
     public DbSet<Relationship> Relationships => Set<Relationship>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<RevokedAccessToken> RevokedAccessTokens => Set<RevokedAccessToken>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {

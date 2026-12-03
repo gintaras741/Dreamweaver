@@ -4,6 +4,7 @@ using Dreamweaver.Api.Data;
 using Dreamweaver.Api.Features.Articles;
 using Dreamweaver.Api.Features.Users;
 using Dreamweaver.Api.Features.Worlds;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using static Dreamweaver.Api.Common.ApiContentTypes;
@@ -148,6 +149,7 @@ public sealed class DashboardController(IDashboardService dashboard) : Controlle
     /// <response code="200">The dashboard.</response>
     /// <response code="401">Not signed in.</response>
     [HttpGet(Name = GetRoute)]
+    [Authorize]
     [ProducesResponseType<DashboardDto>(StatusCodes.Status200OK, Json)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, ProblemJson)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken) =>

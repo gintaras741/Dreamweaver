@@ -19,7 +19,7 @@ public sealed record Error(ErrorKind Kind, string? Detail = null, IReadOnlyDicti
 {
     public static Error NotFound(string detail) => new(ErrorKind.NotFound, detail);
 
-    public static Error Unauthorized() => new(ErrorKind.Unauthorized, "You need to be signed in to do this.");
+    public static Error Unauthorized(string detail = "You need to be signed in to do this.") => new(ErrorKind.Unauthorized, detail);
 
     public static Error Forbidden(string detail = "You don't have permission to do this.") => new(ErrorKind.Forbidden, detail);
 

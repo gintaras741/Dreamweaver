@@ -1,4 +1,5 @@
 using Dreamweaver.Api.Common;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using static Dreamweaver.Api.Common.ApiContentTypes;
 
@@ -48,6 +49,7 @@ public sealed class WorldsController(IWorldService worlds) : ControllerBase
     /// <response code="400">The body is missing or isn't valid JSON of the right shape.</response>
     /// <response code="401">Not signed in.</response>
     /// <response code="422">One or more fields are invalid.</response>
+    [Authorize]
     [HttpPost]
     [ProducesResponseType<WorldDto>(StatusCodes.Status201Created, Json)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, ProblemJson)]
@@ -68,6 +70,7 @@ public sealed class WorldsController(IWorldService worlds) : ControllerBase
     /// <response code="403">Signed in, but not the owner.</response>
     /// <response code="404">The world doesn't exist or isn't visible to the caller.</response>
     /// <response code="422">One or more fields are invalid.</response>
+    [Authorize]
     [HttpPut("{worldId:guid}")]
     [ProducesResponseType<WorldDto>(StatusCodes.Status200OK, Json)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, ProblemJson)]
@@ -85,6 +88,7 @@ public sealed class WorldsController(IWorldService worlds) : ControllerBase
     /// <response code="401">Not signed in.</response>
     /// <response code="403">Signed in, but not the owner.</response>
     /// <response code="404">The world doesn't exist or isn't visible to the caller.</response>
+    [Authorize]
     [HttpDelete("{worldId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, ProblemJson)]

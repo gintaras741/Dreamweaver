@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Threading.RateLimiting;
 using System.Text.Json.Serialization;
 using Dreamweaver.Api.Common;
 using Dreamweaver.Api.Data;
@@ -11,7 +12,10 @@ using Dreamweaver.Api.Features.Relationships;
 using Dreamweaver.Api.Features.Users;
 using Dreamweaver.Api.Features.Worlds;
 using FluentValidation;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using Serilog;
@@ -47,12 +51,52 @@ builder.Services
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
     })
-    .AddEntityFrameworkStores<AppDbContext>();
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddTokenProvider<AuthenticatorTokenProvider<AppUser>>(TokenOptions.DefaultAuthenticatorProvider);
 
-// Current user. TEMPORARY: a fixed seeded user until JWT authentication replaces it.
-builder.Services.Configure<DevelopmentUserOptions>(builder.Configuration.GetSection(DevelopmentUserOptions.Section));
-builder.Services.AddScoped<ICurrentUser, DevelopmentCurrentUser>();
+// Same EF store, but 2FA recovery codes are stored as hashes.
+builder.Services.AddScoped<IUserStore<AppUser>, RecoveryCodeHashingUserStore>();
+
+// Authentication: JWT access tokens in the Authorization header, issued by TokenService.
+builder.Services.AddOptions<JwtOptions>()
+    .Bind(builder.Configuration.GetSection(JwtOptions.Section))
+    .Validate(jwt => jwt.IsValid(), "Jwt:Issuer, Jwt:Audience and Jwt:Secret (at least 32 bytes) must be set.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<TokenService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<AccessTokenDenylist>();
+builder.Services.AddHostedService<TokenCleanupService>();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<TokenService>((options, tokens) =>
+    {
+        // Keep claim names as they are in the token ("sub", "role") instead of mapping them to long URIs.
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = tokens.AccessTokenValidation();
+        options.Events = new JwtBearerEvents { OnTokenValidated = AccessTokenEvents.RejectRevokedTokensAsync };
+    });
+builder.Services.AddAuthorization();
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddScoped<IWorldAuthorization, WorldAuthorization>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ITwoFactorService, TwoFactorService>();
+
+// Login / register rate limit per IP (429).
+builder.Services.Configure<AuthRateLimitOptions>(builder.Configuration.GetSection(AuthRateLimitOptions.Section));
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy(AuthRateLimitOptions.Policy, context =>
+    {
+        var limit = context.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuthRateLimitOptions>>().Value.AuthPermitLimit;
+        return RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+    });
+    options.OnRejected = AccessTokenEvents.WriteTooManyRequestsAsync;
+});
 
 // Features
 builder.Services.AddScoped<WorldAccess>();
@@ -64,6 +108,8 @@ builder.Services.AddScoped<IArticleService, ArticleService>();
 builder.Services.AddScoped<IRelationshipService, RelationshipService>();
 builder.Services.AddScoped<IGraphService, GraphService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<UserLinks>();
+builder.Services.AddScoped<IUserService, UserService>();
 
 // Validation: everything goes through FluentValidation (422). Field names match the JSON (camelCase).
 ValidatorOptions.Global.DefaultRuleLevelCascadeMode = CascadeMode.Stop;
@@ -92,7 +138,10 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
-builder.Services.AddOpenApi(options => options.AddDocumentTransformer<DocumentInfoTransformer>());
+builder.Services.AddOpenApi(options => options
+    .AddDocumentTransformer<DocumentInfoTransformer>()
+    .AddDocumentTransformer<BearerSecurityTransformer>()
+    .AddOperationTransformer<BearerSecurityTransformer>());
 
 var app = builder.Build();
 
@@ -108,11 +157,15 @@ await DatabaseInitializer.InitializeAsync(app.Services, forceSeed: false, Cancel
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseSerilogRequestLogging();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapOpenApi("/api/openapi/{documentName}.json");
 app.MapScalarApiReference("/api/docs", options => options
     .WithTitle("Dreamweaver API")
-    .WithOpenApiRoutePattern("/api/openapi/{documentName}.json"));
+    .WithOpenApiRoutePattern("/api/openapi/{documentName}.json")
+    .AddPreferredSecuritySchemes(BearerSecurityTransformer.SchemeName));
 app.MapHealthChecks("/api/health");
 app.MapControllers();
 

@@ -13,4 +13,9 @@ public interface ICurrentUser
     bool IsAuthenticated { get; }
 
     bool IsAdmin { get; }
+
+    /// <summary>The jti of the access token used for this request (needed to revoke it on logout).</summary>
+    string? AccessTokenId { get; }
+
+    DateTimeOffset? AccessTokenExpiresAt { get; }
 }

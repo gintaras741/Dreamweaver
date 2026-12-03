@@ -1,4 +1,5 @@
 using Dreamweaver.Api.Common;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using static Dreamweaver.Api.Common.ApiContentTypes;
 
@@ -55,6 +56,7 @@ public sealed class RelationshipsController(IRelationshipService relationships) 
     /// <response code="404">The world or source article doesn't exist or isn't visible to the caller.</response>
     /// <response code="409">The same source, target and type already exist.</response>
     /// <response code="422">Invalid fields, the target is the source itself, or the target is in another world.</response>
+    [Authorize]
     [HttpPost]
     [ProducesResponseType<RelationshipDto>(StatusCodes.Status201Created, Json)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, ProblemJson)]
@@ -81,6 +83,7 @@ public sealed class RelationshipsController(IRelationshipService relationships) 
     /// <response code="404">It doesn't exist, isn't visible, or this article isn't its source.</response>
     /// <response code="409">The same source, target and type already exist.</response>
     /// <response code="422">Invalid fields, the target is the source itself, or the target is in another world.</response>
+    [Authorize]
     [HttpPut("{relationshipId:guid}")]
     [ProducesResponseType<RelationshipDto>(StatusCodes.Status200OK, Json)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, ProblemJson)]
@@ -101,6 +104,7 @@ public sealed class RelationshipsController(IRelationshipService relationships) 
     /// <response code="401">Not signed in.</response>
     /// <response code="403">Signed in, but not the owner of the world.</response>
     /// <response code="404">It doesn't exist, isn't visible, or this article isn't its source.</response>
+    [Authorize]
     [HttpDelete("{relationshipId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, ProblemJson)]
