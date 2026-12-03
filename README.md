@@ -82,17 +82,37 @@ Base path `/api`. JSON with camelCase property names, enums as strings. Successf
 | GET | `/api/me/dashboard` | The caller's dashboard (aggregated resource, see below) | 200 |
 | GET | `/api/health` | Health check (database reachable) | 200 |
 
+Auth and admin endpoints (not part of the 15 CRUD methods):
+
+| Method | Path | Auth | Description | Success |
+|---|---|---|---|---|
+| POST | `/api/auth/register` | none | Create a Member account and sign in | 201 |
+| POST | `/api/auth/login` | none | Sign in (or get a 2FA challenge) | 200 |
+| POST | `/api/auth/refresh` | refresh cookie | New access token; rotates the refresh token | 200 |
+| POST | `/api/auth/logout` | refresh cookie (+ Bearer) | Revoke the refresh token and the current access token | 204 |
+| POST | `/api/auth/logout-all` | Bearer | Revoke every session of the user | 204 |
+| GET | `/api/auth/me` | Bearer | The current user | 200 |
+| GET | `/api/auth/2fa` | Bearer | 2FA status and recovery codes left | 200 |
+| POST | `/api/auth/2fa/setup` | Bearer | New authenticator key and `otpauth://` URI (for the QR code) | 200 |
+| POST | `/api/auth/2fa/enable` | Bearer | Confirm the first code, turn 2FA on, get 10 recovery codes | 200 |
+| POST | `/api/auth/2fa/disable` | Bearer | Turn 2FA off (needs a code or a recovery code) | 204 |
+| POST | `/api/auth/2fa/verify` | none | Second login step with the challenge token and a code | 200 |
+| GET | `/api/users` | Admin | List users (`search`, paging) | 200 |
+| PUT | `/api/users/{userId}/role` | Admin | Change a role (can't demote yourself) | 200 |
+| DELETE | `/api/users/{userId}` | Admin | Delete a user and their worlds (can't delete yourself) | 204 |
+
 ### Status codes
 
 | Code | When |
 |---|---|
 | 200 / 201 / 204 | Successful GET or PUT / POST (with a `Location` header) / DELETE |
 | 400 | The request can't be read: invalid JSON, missing body, a JSON array instead of an object, a value of the wrong type (`"startYear": "500"`, `1.5`, a number larger than int32), an unknown enum value, `page=abc` |
-| 401 | The action needs a signed-in user |
+| 401 | No valid access token for an endpoint that needs one (missing, expired, tampered, wrong signature, `alg: none`, revoked on logout); wrong login credentials |
 | 403 | Signed in, but not allowed (e.g. editing someone else's world) |
 | 404 | Not found, or private and not visible to the caller (existence isn't leaked); also non-GUID ids |
 | 409 | Duplicate article title in a world (ignoring case) or duplicate relationship (same source, target and type), including concurrent races on the unique index |
 | 422 | Readable but invalid: field rules (lengths, `EndYear < StartYear`, unsafe image URLs, content that isn't a Tiptap document), business rules (relationship to itself or to another world), out-of-range paging and unknown `sort` / `scope` / `type` / `direction` values (the message lists the allowed values) |
+| 429 | Too many login / register / 2FA attempts from one IP (10 per minute) |
 
 **400 vs 422.** MVC's DataAnnotations validation is switched off; all validation runs through FluentValidation
 and returns 422 with `errors: { field: [messages] }`. Anything left in ModelState can only come from model binding
@@ -129,13 +149,70 @@ Seeded rows use fixed ids (`Data/Seed/SeedIds.cs`), e.g. Valderia `b0000000-0000
 Juozas II `c0000000-0000-0000-0000-000000000001`. Valderia contains a deliberate contradiction: Juozas II dies in
 500 but his "ruled" relationship runs until 501. It is the test case for the planned consistency linter.
 
-Until authentication is added, every request runs as one seeded user chosen with `DevelopmentUser__As`
-(`Mira` by default; `Tomas`, `Admin` or `Guest`).
+## Authentication
+
+### Roles
+
+| Role | Who | Can |
+|---|---|---|
+| Guest | No token | Read public worlds, articles and relationships |
+| Member | Every registered account | Everything a guest can, plus create worlds and manage the content of their own worlds |
+| Admin | Seeded (`admin@dreamweaver.dev`) | Everything, in every world, plus user management |
+
+Private worlds return 404 to anyone who isn't the owner or an admin. Members editing someone else's public world get 403.
+
+### Access token
+
+- A JWT signed with **HS256**. The key comes from `Jwt__Secret` (at least 32 bytes) and is never in git.
+- Valid for **15 minutes**. Returned in the response body of register / login / refresh and sent as
+  `Authorization: Bearer <token>`.
+- Claims: `sub` (user id), `email`, `name` (display name), **`role`** (`Member` or `Admin`), `jti` (token id),
+  `iat`, `exp`, `iss`, `aud`. Authorization checks such as `[Authorize(Roles = "Admin")]` use the role from the
+  token, without a database lookup.
+- Validation checks the signature, issuer, audience and lifetime, and only accepts HS256 (so `alg: none` and other
+  algorithms are rejected). A token id on the logout denylist is rejected too.
+
+### Refresh token: rotation with reuse detection
+
+- A random 64-byte value, valid for **14 days**. Only its SHA-256 hash is stored in the `refresh_tokens` table.
+- Sent as the cookie `dreamweaver_refresh`: `HttpOnly` (JavaScript can't read it), `Secure` (HTTPS only),
+  `SameSite=Strict` (not sent on requests from other sites) and `Path=/api/auth` (not sent anywhere else).
+- **Rotation:** every `POST /api/auth/refresh` revokes the token it received and returns a new one. All tokens from
+  one login form a *family*.
+- **Reuse detection:** if a refresh token that was already rotated or revoked is presented again, it must have been
+  copied. The API then revokes the whole family, which signs out both the attacker and the real user. The real user
+  signs in again; the attacker can't.
+- **Logout invalidates both tokens:** it revokes the refresh token, and puts the access token's `jti` on a denylist
+  (`revoked_access_tokens`, cached in memory) until the token would have expired. `logout-all` revokes every family
+  of the user.
+
+**Why this strategy.** The access token is short-lived and kept only in memory in the browser, so XSS can't steal
+it from storage and a leaked token is useful for 15 minutes at most. The long-lived refresh token is in a cookie
+that scripts can't read and other sites can't trigger. Rotation means each refresh token works only once, and
+reuse detection turns a stolen token into an alarm instead of a silent long-term session. Sending the access token
+in a header (not a cookie) keeps the API stateless and standard REST, so tools like Bruno and curl work without
+special handling, and means the API needs no CSRF protection.
+
+**Trade-off.** When a user is deleted or their role changes, their refresh tokens are revoked at once, but an
+access token they already hold keeps working until it expires (at most 15 minutes), because access tokens are
+checked without a database lookup. A logout is immediate, because it adds the token to the denylist.
+
+### Other protections
+
+- Passwords: at least 8 characters with a letter and a digit, hashed by ASP.NET Core Identity.
+- Brute force: login, register and 2FA verify are rate-limited to 10 requests per minute per IP (429). Five wrong
+  passwords or 2FA codes lock the account for 5 minutes.
+- **Two-factor authentication (TOTP):** works with any authenticator app. With 2FA on, the password step returns
+  only `requiresTwoFactor: true` and a 5-minute, single-use challenge token, which can't be used as an access token
+  (different audience). Ten one-time recovery codes are shown once and stored as SHA-256 hashes. The seeded admin has
+  2FA off so the API demo stays non-interactive.
 
 ## API demo (Bruno)
 
 The [bruno/](bruno/) folder is a [Bruno](https://www.usebruno.com/) collection (plain-text `.bru` files, one per
 request) with `local` and `prod` environments. Open the folder in the Bruno app to click through it, or run
-`make demo-api` to run it with the Bruno CLI against `https://localhost:5001`: every CRUD method, the hierarchical lists, and the 400 / 403 / 404 /
-409 / 422 cases. It creates its own world and deletes it at the end, so it can be run repeatedly. A run takes
-about 3 seconds.
+`make demo-api` to run it with the Bruno CLI against `https://localhost:5001`. It signs in as Mira, Tomas and the
+admin, then runs every CRUD method, the hierarchical lists, and the 400 / 401 / 403 / 404 / 409 / 422 cases
+(including a tampered token and editing someone else's world). It finishes with the logout flow: refresh (new
+tokens) → logout (204) → the old access token gets 401 → the old refresh cookie gets 401. It creates its own world
+and deletes it at the end, so it can be run repeatedly. A run takes about 5 seconds.
