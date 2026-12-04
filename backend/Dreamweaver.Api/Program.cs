@@ -13,6 +13,7 @@ using Dreamweaver.Api.Features.Users;
 using Dreamweaver.Api.Features.Worlds;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -137,6 +138,17 @@ builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.Seria
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
+// Behind the host's nginx in production: take the client IP and scheme (https) from the last
+// X-Forwarded-* entry, the one nginx adds. The API port is bound to 127.0.0.1 only, so nothing but
+// that proxy can reach it, and its headers are trusted. The login rate limit needs the real IP.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 builder.Services.AddOpenApi(options => options
     .AddDocumentTransformer<DocumentInfoTransformer>()
@@ -154,6 +166,7 @@ if (args.Contains("--seed"))
 
 await DatabaseInitializer.InitializeAsync(app.Services, forceSeed: false, CancellationToken.None);
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseSerilogRequestLogging();
