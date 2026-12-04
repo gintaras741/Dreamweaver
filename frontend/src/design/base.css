@@ -1,7 +1,72 @@
 @layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-footer-bg);
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-ui);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 450;
+    letter-spacing: var(--tracking-tight);
+    text-wrap: balance;
+    /* Newsreader has an optical-size axis: big headings get the finer display cut. */
+    font-optical-sizing: auto;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
   img {
     max-width: 100%;
     height: auto;
+  }
+
+  /* Search inputs have their own clear button. */
+  input[type='search']::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  /* Content links: serif, accent colour, underline with an offset. Header and footer links
+     override this with their own styles (see Header.tsx / Footer.tsx). */
+  .content-link {
+    color: var(--color-accent);
+    font-family: var(--font-body);
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+    text-decoration-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+    transition: text-decoration-color var(--duration-fast) var(--ease-out);
+  }
+  .content-link:hover {
+    text-decoration-color: var(--color-accent);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -13,5 +78,111 @@
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+  }
+}
+
+@layer components {
+  /* World pages take their accent from the world's own colour. It's blended with the light ink, so
+     any colour the owner picks turns into a pastel that stays readable on the night surfaces (and
+     dark accent-ink text on it always passes contrast). Set --world-accent on the wrapper. */
+  .world-theme {
+    --color-accent: color-mix(in oklab, var(--world-accent) 48%, var(--haze-50));
+    --color-accent-hover: color-mix(in oklab, var(--world-accent) 30%, var(--haze-50));
+    --color-accent-soft: color-mix(in oklab, var(--world-accent) 35%, transparent);
+    --color-focus-ring: var(--color-accent);
+  }
+
+  /* Long-form reading: article content (Tiptap output) and other prose. */
+  .prose {
+    max-width: var(--container-prose);
+    font-family: var(--font-body);
+    font-size: var(--text-md);
+    line-height: var(--text-md--line-height);
+    color: var(--color-ink);
+  }
+  .prose > * + *,
+  .prose .ProseMirror > * + * {
+    margin-top: 1em;
+  }
+  /* Tiptap: the editable area, and the placeholder shown in an empty document. */
+  .prose .ProseMirror {
+    outline: none;
+  }
+  .prose .ProseMirror p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    color: var(--color-ink-faint);
+    pointer-events: none;
+  }
+  .prose h2 {
+    margin-top: 1.8em;
+    font-size: var(--text-xl);
+    line-height: var(--text-xl--line-height);
+  }
+  .prose h3 {
+    margin-top: 1.5em;
+    font-size: var(--text-lg);
+    line-height: var(--text-lg--line-height);
+  }
+  .prose > :first-child,
+  .prose .ProseMirror > :first-child {
+    margin-top: 0;
+  }
+  .prose h2 + *,
+  .prose h3 + * {
+    margin-top: 0.5em;
+  }
+  .prose ul,
+  .prose ol {
+    padding-left: 1.4em;
+  }
+  .prose ul {
+    list-style: disc;
+  }
+  .prose ol {
+    list-style: decimal;
+  }
+  .prose li + li {
+    margin-top: 0.3em;
+  }
+  .prose li::marker {
+    color: var(--color-ink-faint);
+  }
+  .prose a {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+  }
+  .prose blockquote {
+    border-left: 2px solid var(--color-accent);
+    padding-left: 1em;
+    color: var(--color-ink-muted);
+    font-style: italic;
+  }
+  .prose hr {
+    border: 0;
+    border-top: 1px solid var(--color-hairline);
+    margin-block: 2em;
+  }
+  .prose code {
+    font-size: 0.9em;
+    background: var(--color-surface-raised);
+    border-radius: var(--radius-sm);
+    padding: 0.1em 0.3em;
+  }
+
+  /* Loading placeholder with a soft moving sheen. */
+  .skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--color-surface-raised) 0%,
+      var(--color-surface-hover) 50%,
+      var(--color-surface-raised) 100%
+    );
+    background-size: 200% 100%;
+    animation: var(--animate-shimmer);
+    border-radius: var(--radius-sm);
   }
 }

@@ -1,9 +1,299 @@
-@theme {
-  /* remove the default tailwind colors */
-  --color-*: initial;
+/*
+ * Design tokens. Every visual decision lives here, so the look of the whole app can change by
+ * editing this file (and fonts.ts). Components use the semantic names only (bg-surface,
+ * text-ink-muted, border-hairline…), never raw colours or Tailwind's default palette.
+ *
+ * Direction: "Night watch". A quiet mountain night: deep indigo surfaces, soft lavender-white
+ * ink and one pastel peach accent, like the last light on the horizon after sunset.
+ */
 
+/* ── Primitives ──────────────────────────────────────────────────────────────
+ * Raw scales. Not exposed as utilities on purpose: reference them only from the
+ * semantic tokens below. */
+:root {
+  --night-950: #0e0f22;
+  --night-900: #14152d;
+  --night-850: #191a36;
+  --night-800: #202246;
+  --night-750: #272a55;
+  --night-700: #323668;
+  --night-600: #464b84;
+
+  --haze-50: #f1ecf6;
+  --haze-200: #d3cde6;
+  --haze-300: #bcb6d6;
+  --haze-400: #a29cc2;
+  --haze-500: #8e88b0;
+
+  --peach-200: #fbd2bd;
+  --peach-300: #f7b597;
+  --peach-400: #ef9c7b;
+  --peach-950: #2a1620;
+
+  --rose-300: #f0a5b6;
+  --lavender-300: #b6a7ef;
+  --sage-300: #a6d3b5;
+  --amber-300: #f1c97a;
+  --sky-300: #9fc9ea;
+  --sand-300: #d8cdb9;
+  --coral-300: #f49a95;
+
+  /* The night scene (illustration). Sky from zenith to horizon, ridges from far to near. */
+  --scene-sky-top: #121334;
+  --scene-sky-mid: #2c2560;
+  --scene-sky-low: #6b4d8e;
+  --scene-horizon: #d78fa4;
+  --scene-glow: #f5b49a;
+  --scene-ridge-1: #5d4a8c;
+  --scene-ridge-2: #42386f;
+  --scene-ridge-3: #2d2856;
+  --scene-ridge-4: #1d1b40;
+  --scene-ridge-5: #0e0f22;
+  --scene-moon: #fbe9dc;
+  --scene-star: #f1ecf6;
+}
+
+@theme {
+  /* Remove Tailwind's defaults so only our tokens exist. */
+  --color-*: initial;
   --font-*: initial;
-  --font-display: 'Fraunces Variable', Georgia, serif;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --breakpoint-*: initial;
+  --container-*: initial;
+  --ease-*: initial;
+  --animate-*: initial;
+
+  /* ── Semantic colours ─────────────────────────────────────────────────── */
+  --color-surface: var(--night-850);
+  --color-surface-raised: var(--night-800);
+  --color-surface-hover: var(--night-750);
+  --color-surface-sunken: var(--night-900);
+  --color-scrim: rgb(9 9 24 / 0.72);
+
+  --color-ink: var(--haze-50);
+  --color-ink-muted: var(--haze-300);
+  --color-ink-faint: var(--haze-500);
+
+  --color-hairline: var(--night-700);
+  --color-hairline-strong: var(--night-600);
+
+  --color-accent: var(--peach-300);
+  --color-accent-hover: var(--peach-200);
+  --color-accent-ink: var(--peach-950);
+  --color-accent-soft: rgb(247 181 151 / 0.12);
+  --color-focus-ring: var(--peach-300);
+
+  --color-danger: var(--coral-300);
+  --color-danger-ink: var(--peach-950);
+  --color-danger-soft: rgb(244 154 149 / 0.12);
+  --color-success: var(--sage-300);
+  --color-success-soft: rgb(166 211 181 / 0.12);
+  --color-warning: var(--amber-300);
+  --color-warning-soft: rgb(241 201 122 / 0.12);
+
+  --color-header-bg: var(--night-900);
+  --color-header-ink: var(--haze-50);
+  --color-header-ink-muted: var(--haze-400);
+  --color-footer-bg: var(--night-950);
+  --color-footer-ink: var(--haze-200);
+  --color-footer-ink-muted: var(--haze-500);
+
+  /* Article types: pastel "map inks", each with a tinted background for badges and fallbacks. */
+  --color-type-character: var(--rose-300);
+  --color-type-character-bg: rgb(240 165 182 / 0.12);
+  --color-type-place: var(--sage-300);
+  --color-type-place-bg: rgb(166 211 181 / 0.12);
+  --color-type-event: var(--amber-300);
+  --color-type-event-bg: rgb(241 201 122 / 0.12);
+  --color-type-organisation: var(--lavender-300);
+  --color-type-organisation-bg: rgb(182 167 239 / 0.12);
+  --color-type-item: var(--sky-300);
+  --color-type-item-bg: rgb(159 201 234 / 0.12);
+  --color-type-lore: var(--sand-300);
+  --color-type-lore-bg: rgb(216 205 185 / 0.12);
+
+  --color-scene-sky-top: var(--scene-sky-top);
+  --color-scene-sky-mid: var(--scene-sky-mid);
+  --color-scene-sky-low: var(--scene-sky-low);
+  --color-scene-horizon: var(--scene-horizon);
+  --color-scene-glow: var(--scene-glow);
+  --color-scene-ridge-1: var(--scene-ridge-1);
+  --color-scene-ridge-2: var(--scene-ridge-2);
+  --color-scene-ridge-3: var(--scene-ridge-3);
+  --color-scene-ridge-4: var(--scene-ridge-4);
+  --color-scene-ridge-5: var(--scene-ridge-5);
+  --color-scene-moon: var(--scene-moon);
+  --color-scene-star: var(--scene-star);
+
+  /* ── Typography ───────────────────────────────────────────────────────── */
+  --font-display: 'Newsreader Variable', Georgia, serif;
   --font-body: 'Newsreader Variable', Georgia, serif;
   --font-ui: 'Instrument Sans Variable', system-ui, sans-serif;
+
+  /* Modular scale, ratio 1.25 (sm and md are functional in-between steps for UI and prose). */
+  --text-xs: 0.8rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-md: 1.125rem;
+  --text-md--line-height: 1.7;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.45;
+  --text-xl: 1.563rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 1.953rem;
+  --text-2xl--line-height: 1.2;
+  --text-3xl: 2.441rem;
+  --text-3xl--line-height: 1.12;
+  --text-4xl: 3.052rem;
+  --text-4xl--line-height: 1.05;
+
+  --tracking-tight: -0.015em;
+  --tracking-caps: 0.06em;
+
+  /* ── Space & layout ───────────────────────────────────────────────────── */
+  --spacing: 0.25rem; /* 4px base: p-4 = 16px */
+  --spacing-gutter: 1.25rem;
+  --spacing-gutter-lg: 2rem;
+  --spacing-header: 3.75rem;
+
+  --breakpoint-sm: 30rem; /* 480px */
+  --breakpoint-md: 48rem; /* 768px, the required breakpoint */
+  --breakpoint-lg: 75rem; /* 1200px */
+
+  --container-form: 26rem;
+  --container-prose: 42rem;
+  --container-page: 75rem;
+
+  /* ── Shape & elevation ────────────────────────────────────────────────── */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-full: 9999px;
+
+  --shadow-raised: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  --shadow-overlay: 0 24px 64px -16px rgb(0 0 0 / 0.65);
+
+  /* ── Motion ───────────────────────────────────────────────────────────── */
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --duration-slow: 360ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  --animate-fade-in: fade-in var(--duration-slow) var(--ease-out) both;
+  --animate-overlay-in: fade-in var(--duration-base) var(--ease-out) both;
+  --animate-overlay-out: fade-out var(--duration-fast) var(--ease-in-out) both;
+  --animate-dialog-in: dialog-in var(--duration-base) var(--ease-out) both;
+  --animate-dialog-out: dialog-out var(--duration-fast) var(--ease-in-out) both;
+  --animate-drawer-in: drawer-in var(--duration-slow) var(--ease-out) both;
+  --animate-drawer-out: drawer-out var(--duration-base) var(--ease-in-out) both;
+  --animate-pop-in: pop-in var(--duration-fast) var(--ease-out) both;
+  --animate-toast-in: toast-in var(--duration-base) var(--ease-out) both;
+  --animate-toast-out: fade-out var(--duration-fast) var(--ease-in-out) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-twinkle: twinkle 4s var(--ease-in-out) infinite;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes dialog-out {
+    to {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+  @keyframes drawer-in {
+    from {
+      transform: translateX(100%);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes drawer-out {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes twinkle {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
+
+/* Durations as utilities: duration-fast / duration-base / duration-slow. */
+@utility duration-fast {
+  transition-duration: var(--duration-fast);
+}
+@utility duration-base {
+  transition-duration: var(--duration-base);
+}
+@utility duration-slow {
+  transition-duration: var(--duration-slow);
 }
