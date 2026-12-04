@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 
 import './design/fonts';
 import './design/app.css';
+import { App } from './app/App';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -11,8 +12,6 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <main>
-      <h1>Dreamweaver</h1>
-    </main>
+    <App />
   </StrictMode>,
 );
