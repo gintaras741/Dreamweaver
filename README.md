@@ -207,6 +207,79 @@ checked without a database lookup. A logout is immediate, because it adds the to
   (different audience). Ten one-time recovery codes are shown once and stored as SHA-256 hashes. The seeded admin has
   2FA off so the API demo stays non-interactive.
 
+## Frontend
+
+React 19 single-page app in [frontend/](frontend/), served by Vite at <http://localhost:5173> in development. Vite
+proxies `/api` to the API, so the browser sees one origin, the same as in production.
+
+### Design
+
+- Every colour, font, size, radius, shadow, duration and breakpoint is a token in
+  [src/design/tokens.css](frontend/src/design/tokens.css). Components only use semantic names (`bg-surface`,
+  `text-ink-muted`, `border-hairline`, `bg-accent`), and Tailwind's default palette is removed, so the whole look
+  changes by editing that one file.
+- The living style guide at [`/styleguide`](http://localhost:5173/styleguide) (not linked from the menus) shows every token (with contrast
+  ratios computed live), the type scale, every UI component in its states, and the article-type image fallbacks.
+- Responsive from 360 px. The breakpoints are 480, **768** (menu switches from a drawer to a horizontal bar) and
+  1200 px.
+- World pages take the world's own accent colour. It's blended with the light text colour (`.world-theme` in
+  `base.css`), so any colour the owner picks becomes a readable pastel on the dark background.
+
+### Wireframes
+
+Low-fidelity wireframes of every screen (desktop and mobile) are in [docs/wireframes/](docs/wireframes/), as PNGs
+and one [PDF](docs/wireframes/wireframes.pdf).
+
+### Pages
+
+| Path | Page | Who |
+|---|---|---|
+| `/` | Home: what Dreamweaver is, the latest public worlds | everyone |
+| `/explore` | Public worlds with search, genre filter, sort and paging (kept in the URL) | everyone |
+| `/login`, `/register`, `/login/2fa` | Log in, create an account, the two-step code | guests |
+| `/me` | Your worlds, totals and recently edited articles (the aggregated `/api/me/dashboard`) | members |
+| `/worlds/new` | Create a world | members |
+| `/worlds/:id` | World home: banner, summary, facts, articles grouped by type with search and type filter | visibility rules |
+| `/worlds/:id/graph` | Relationship graph (React Flow + dagre), type focus, zoom and fit; a node opens the preview | visibility rules |
+| `/worlds/:id/settings` | Edit the world, delete it (the confirmation names the articles and relationships it takes along) | owner, admin |
+| `/worlds/:id/articles/:id` | Article: text, years, tags, cover, connections (add / edit / delete in modals, each opens a preview) | visibility rules |
+| `/worlds/:id/articles/new`, `…/edit` | Editor: Tiptap text with a toolbar, type tiles, years, tags, cover; Ctrl/Cmd+S saves; asks before leaving unsaved changes | owner, admin |
+| `/admin/users` | All accounts: search, change role, delete | admin |
+| `/settings/security` | Two-step login (QR code, recovery codes, turn off) and "log out everywhere" | members |
+| `/styleguide` | The living style guide | everyone (not in the menus) |
+
+Every page that loads data has a skeleton while loading, an empty state that says what to do next, and an error state.
+An API 404 / 403 / 401 shows a designed "not found" / "no access" / "log in" page instead of a crash. Edit and delete
+controls appear only when the resource's `_links` say the caller may use them.
+
+The article pages (Tiptap), the graph (React Flow) and the security page (QR code) are loaded on demand, so the first
+page load stays small.
+
+### Structure
+
+| Folder | What's in it |
+|---|---|
+| `src/app/` | Providers, routes, route guards, navigation config, query client |
+| `src/api/` | Orval output (`generated/`, never edited), the fetch mutator `http.ts`, the in-memory `auth-store.ts`, `ApiError` |
+| `src/design/` | Tokens, base styles, fonts |
+| `src/components/ui/` | Primitives (Button, Field, Input, Select, Switch, RadioGroup, Dialog, Menu, Tooltip, Toast…) built on unstyled Radix |
+| `src/components/layout/` | Header, mobile drawer, footer, page container, designed error states |
+| `src/features/` | Feature code: `auth/`, `worlds/`, `articles/` (incl. the editor), `relationships/`, `graph/`, `admin/`, `account/`. Each has an `api.ts` with its queries and mutations |
+| `src/pages/` | Route pages |
+| `src/styleguide/` | The `/styleguide` page |
+
+### Auth in the browser
+
+- The access token lives only in memory (`auth-store.ts`). On start-up `AuthProvider` calls `/api/auth/refresh`
+  with the HttpOnly cookie to restore the session, and shows a splash until it resolves.
+- `http.ts` adds the `Authorization` header to every generated call. On a 401 it refreshes once (concurrent
+  requests share the same refresh, because the server rotates the cookie and would treat a second use as theft) and
+  retries. If the refresh fails, the user is sent to `/login?next=…`.
+- Forms use react-hook-form + zod schemas that mirror the server rules. Server 422 field errors and 409 conflicts
+  are shown on the matching field.
+- After a change, the affected queries are refreshed by path prefix (`src/lib/invalidate.ts`). Creating and deleting
+  a relationship is optimistic: the list updates at once and rolls back if the server refuses.
+
 ## API demo (Bruno)
 
 The [bruno/](bruno/) folder is a [Bruno](https://www.usebruno.com/) collection (plain-text `.bru` files, one per

@@ -1,0 +1,2542 @@
+# Dreamweaver API (OpenAPI 3.1.1). Generated from openapi.json by make openapi; don't edit by hand.
+openapi: 3.1.1
+info:
+  title: Dreamweaver API
+  description: |-
+    REST API for Dreamweaver, a world-building platform. Worlds contain articles, and articles are connected by typed relationships (World → Article → Relationship).
+
+    Errors use RFC 9457 problem details (`application/problem+json`). 400 means the request couldn't be read (bad JSON, wrong types); 422 means it was read but the values are invalid. Every resource has permission-aware `_links`.
+  version: v1
+paths:
+  /api/worlds:
+    get:
+      tags:
+        - Worlds
+      summary: List worlds
+      description: |-
+        Paginated. `scope=public` (default) lists public worlds, `scope=mine` the caller's own worlds
+        (requires sign-in) and `scope=all` every world (admins only).
+      operationId: ListWorlds
+      parameters:
+        - name: Scope
+          in: query
+          description: public (default), mine (signed in) or all (admin only).
+          schema:
+            type: string
+        - name: Search
+          in: query
+          description: Matches name or summary.
+          schema:
+            type: string
+        - name: Genre
+          in: query
+          description: Exact genre, case-insensitive.
+          schema:
+            type: string
+        - name: Sort
+          in: query
+          description: updated (default, newest first) or name.
+          schema:
+            type: string
+        - name: Page
+          in: query
+          description: 1-based page number.
+          schema:
+            type: integer
+            format: int32
+        - name: PageSize
+          in: query
+          description: Items per page, 1–100.
+          schema:
+            type: integer
+            format: int32
+      responses:
+        "200":
+          description: A page of worlds.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PagedResponseOfWorldSummaryDto"
+        "400":
+          description: A query value has the wrong type, e.g. `page=abc`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "401":
+          description: "`scope=mine` or `scope=all` without signing in."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: "`scope=all` as a non-admin."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: A query value is out of range or not one of the allowed values.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+    post:
+      tags:
+        - Worlds
+      summary: Create a world
+      description: The caller becomes the owner.
+      requestBody:
+        description: The new world.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorldRequest"
+          text/json:
+            schema:
+              $ref: "#/components/schemas/WorldRequest"
+          application/*+json:
+            schema:
+              $ref: "#/components/schemas/WorldRequest"
+        required: true
+      responses:
+        "201":
+          description: Created. The `Location` header points at the new world.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorldDto"
+        "400":
+          description: The body is missing or isn't valid JSON of the right shape.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: One or more fields are invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+      security:
+        - Bearer: []
+  /api/worlds/{worldId}:
+    get:
+      tags:
+        - Worlds
+      summary: Get a world
+      description: World details with article / relationship counts and the owner.
+      operationId: GetWorld
+      parameters:
+        - name: worldId
+          in: path
+          description: World id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The world.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorldDto"
+        "404":
+          description: The world doesn't exist, or it is private and the caller may not see it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+    put:
+      tags:
+        - Worlds
+      summary: Update a world
+      description: Replaces every editable field. Only the owner or an admin may do this.
+      parameters:
+        - name: worldId
+          in: path
+          description: World id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        description: The new values.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorldRequest"
+          text/json:
+            schema:
+              $ref: "#/components/schemas/WorldRequest"
+          application/*+json:
+            schema:
+              $ref: "#/components/schemas/WorldRequest"
+        required: true
+      responses:
+        "200":
+          description: The updated world.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorldDto"
+        "400":
+          description: The body is missing or isn't valid JSON of the right shape.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Signed in, but not the owner.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: The world doesn't exist or isn't visible to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: One or more fields are invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+      security:
+        - Bearer: []
+    delete:
+      tags:
+        - Worlds
+      summary: Delete a world
+      description: Also deletes every article and relationship in it.
+      parameters:
+        - name: worldId
+          in: path
+          description: World id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Signed in, but not the owner.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: The world doesn't exist or isn't visible to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+      security:
+        - Bearer: []
+  /api/users:
+    get:
+      tags:
+        - Users
+      summary: List users
+      operationId: ListUsers
+      parameters:
+        - name: Search
+          in: query
+          description: Matches email or display name.
+          schema:
+            type: string
+        - name: Page
+          in: query
+          description: 1-based page number.
+          schema:
+            type: integer
+            format: int32
+        - name: PageSize
+          in: query
+          description: Items per page, 1–100.
+          schema:
+            type: integer
+            format: int32
+      responses:
+        "200":
+          description: A page of users.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PagedResponseOfUserSummaryDto"
+        "400":
+          description: A query value has the wrong type.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Not an admin.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: A query value is out of range.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+      security:
+        - Bearer: []
+  /api/users/{userId}/role:
+    put:
+      tags:
+        - Users
+      summary: Change a user's role
+      description: Signs the user out of all sessions so their next token has the new role. Admins can't demote themselves.
+      operationId: ChangeUserRole
+      parameters:
+        - name: userId
+          in: path
+          description: User id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        description: The new role.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeRoleRequest"
+          text/json:
+            schema:
+              $ref: "#/components/schemas/ChangeRoleRequest"
+          application/*+json:
+            schema:
+              $ref: "#/components/schemas/ChangeRoleRequest"
+        required: true
+      responses:
+        "200":
+          description: The updated user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDto"
+        "400":
+          description: The body is missing or isn't valid JSON.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Not an admin.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: No such user.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: Invalid role, or an admin demoting themselves.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+      security:
+        - Bearer: []
+  /api/users/{userId}:
+    delete:
+      tags:
+        - Users
+      summary: Delete a user
+      description: Deletes the account, all of its worlds (with their articles and relationships) and its sessions. Admins can't delete themselves.
+      operationId: DeleteUser
+      parameters:
+        - name: userId
+          in: path
+          description: User id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Not an admin.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: No such user.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: An admin deleting themselves.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+      security:
+        - Bearer: []
+  /api/worlds/{worldId}/articles/{articleId}/relationships:
+    get:
+      tags:
+        - Relationships
+      summary: List the relationships of an article
+      description: |-
+        Paginated. Each item has compact `source` and `target` articles and a `direction` relative to the
+        article in the URL.
+      operationId: ListRelationships
+      parameters:
+        - name: worldId
+          in: path
+          description: World id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: articleId
+          in: path
+          description: Article id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Direction
+          in: query
+          description: both (default), outgoing or incoming, relative to the article in the URL.
+          schema:
+            type: string
+        - name: Page
+          in: query
+          description: 1-based page number.
+          schema:
+            type: integer
+            format: int32
+        - name: PageSize
+          in: query
+          description: Items per page, 1–100.
+          schema:
+            type: integer
+            format: int32
+      responses:
+        "200":
+          description: A page of relationships.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PagedResponseOfRelationshipDto"
+        "400":
+          description: A query value has the wrong type, e.g. `page=abc`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "404":
+          description: The world or article doesn't exist or isn't visible to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: A query value is out of range or not one of the allowed values.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+    post:
+      tags:
+        - Relationships
+      summary: Create a relationship
+      description: The article in the URL becomes the source.
+      parameters:
+        - name: worldId
+          in: path
+          description: World id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: articleId
+          in: path
+          description: Source article id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        description: Target, type and optional details.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RelationshipRequest"
+          text/json:
+            schema:
+              $ref: "#/components/schemas/RelationshipRequest"
+          application/*+json:
+            schema:
+              $ref: "#/components/schemas/RelationshipRequest"
+        required: true
+      responses:
+        "201":
+          description: Created. The `Location` header points at the new relationship.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RelationshipDto"
+        "400":
+          description: The body is missing or isn't valid JSON of the right shape.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Signed in, but not the owner of the world.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: The world or source article doesn't exist or isn't visible to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "409":
+          description: The same source, target and type already exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: Invalid fields, the target is the source itself, or the target is in another world.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+      security:
+        - Bearer: []
+  /api/worlds/{worldId}/articles/{articleId}/relationships/{relationshipId}:
+    get:
+      tags:
+        - Relationships
+      summary: Get a relationship
+      description: The relationship must involve the article in the URL, as source or target.
+      operationId: GetRelationship
+      parameters:
+        - name: worldId
+          in: path
+          description: World id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: articleId
+          in: path
+          description: Article id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: relationshipId
+          in: path
+          description: Relationship id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The relationship.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RelationshipDto"
+        "404":
+          description: It doesn't exist, isn't visible, or doesn't involve this article.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+    put:
+      tags:
+        - Relationships
+      summary: Update a relationship
+      description: Replaces every editable field. The source can't change; the target can. Use the source article's URL.
+      parameters:
+        - name: worldId
+          in: path
+          description: World id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: articleId
+          in: path
+          description: Source article id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: relationshipId
+          in: path
+          description: Relationship id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        description: The new values.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RelationshipRequest"
+          text/json:
+            schema:
+              $ref: "#/components/schemas/RelationshipRequest"
+          application/*+json:
+            schema:
+              $ref: "#/components/schemas/RelationshipRequest"
+        required: true
+      responses:
+        "200":
+          description: The updated relationship.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RelationshipDto"
+        "400":
+          description: The body is missing or isn't valid JSON of the right shape.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Signed in, but not the owner of the world.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: It doesn't exist, isn't visible, or this article isn't its source.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "409":
+          description: The same source, target and type already exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: Invalid fields, the target is the source itself, or the target is in another world.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+      security:
+        - Bearer: []
+    delete:
+      tags:
+        - Relationships
+      summary: Delete a relationship
+      description: Use the source article's URL.
+      parameters:
+        - name: worldId
+          in: path
+          description: World id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: articleId
+          in: path
+          description: Source article id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: relationshipId
+          in: path
+          description: Relationship id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Signed in, but not the owner of the world.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: It doesn't exist, isn't visible, or this article isn't its source.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+      security:
+        - Bearer: []
+  /api/worlds/{worldId}/graph:
+    get:
+      tags:
+        - Graph
+      summary: Get the relationship graph of a world
+      description: All articles as nodes and all relationships as edges. Same visibility rules as the world.
+      operationId: GetWorldGraph
+      parameters:
+        - name: worldId
+          in: path
+          description: World id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GraphDto"
+        "404":
+          description: The world doesn't exist or isn't visible to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /api/me/dashboard:
+    get:
+      tags:
+        - Dashboard
+      summary: Get my dashboard
+      description: |-
+        Aggregated resource built from several entities: the user, their worlds (with article and
+        relationship counts), the 5 most recently edited articles across those worlds, and totals.
+      operationId: GetDashboard
+      responses:
+        "200":
+          description: The dashboard.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardDto"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+      security:
+        - Bearer: []
+  /api/auth/register:
+    post:
+      tags:
+        - Auth
+      summary: Register
+      description: Creates a Member account and signs in straight away. The refresh token is set as an HttpOnly cookie.
+      requestBody:
+        description: Email, password and display name.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+          text/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+          application/*+json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+        required: true
+      responses:
+        "201":
+          description: Registered and signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: The body is missing or isn't valid JSON.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "409":
+          description: An account with this email already exists.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: Invalid email, weak password or bad display name.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "429":
+          description: Too many attempts from this IP. Try again in a minute.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /api/auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Log in
+      description: |-
+        Returns an access token (send it as `Authorization: Bearer …`) and sets the refresh cookie.
+        If the account has two-factor authentication enabled, returns `requiresTwoFactor: true` and a
+        `challengeToken` instead, and no tokens. Finish with POST /api/auth/2fa/verify.
+        Five wrong passwords lock the account for five minutes.
+      requestBody:
+        description: Email and password.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+          text/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+          application/*+json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          description: Signed in, or a 2FA challenge.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: The body is missing or isn't valid JSON.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "401":
+          description: Wrong email or password, or the account is locked.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: Email or password missing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "429":
+          description: Too many attempts from this IP. Try again in a minute.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /api/auth/refresh:
+    post:
+      tags:
+        - Auth
+      summary: Refresh the access token
+      description: |-
+        Uses the refresh cookie. The cookie is rotated: the old refresh token stops working and a new one is set.
+        Presenting an old (already used) refresh token signs out every session that came from the same login.
+      responses:
+        "200":
+          description: A new access token; the refresh cookie was replaced.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: No cookie, or the refresh token is invalid, expired, revoked or reused.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /api/auth/logout:
+    post:
+      tags:
+        - Auth
+      summary: Log out
+      description: |-
+        Revokes the refresh token from the cookie and clears the cookie. If an access token is sent as well, it is
+        revoked too and stops working immediately (instead of at its expiry). Always succeeds.
+      responses:
+        "204":
+          description: Logged out.
+  /api/auth/logout-all:
+    post:
+      tags:
+        - Auth
+      summary: Log out everywhere
+      description: Revokes every refresh token of the caller (all devices) and the current access token.
+      responses:
+        "204":
+          description: All sessions revoked.
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+      security:
+        - Bearer: []
+  /api/auth/me:
+    get:
+      tags:
+        - Auth
+      summary: Get the current user
+      operationId: GetCurrentUser
+      responses:
+        "200":
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDto"
+        "401":
+          description: No valid access token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+      security:
+        - Bearer: []
+  /api/auth/2fa:
+    get:
+      tags:
+        - Two-factor authentication
+      summary: Get 2FA status
+      responses:
+        "200":
+          description: Whether 2FA is on and how many recovery codes are left.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TwoFactorStatusDto"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+      security:
+        - Bearer: []
+  /api/auth/2fa/setup:
+    post:
+      tags:
+        - Two-factor authentication
+      summary: Set up an authenticator app
+      description: Creates a new secret key. Show `otpauthUri` as a QR code; then confirm with POST /api/auth/2fa/enable.
+      responses:
+        "200":
+          description: The new key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TwoFactorSetupDto"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "409":
+          description: 2FA is already on.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+      security:
+        - Bearer: []
+  /api/auth/2fa/enable:
+    post:
+      tags:
+        - Two-factor authentication
+      summary: Turn on 2FA
+      description: Checks the first code from the app. Returns 10 one-time recovery codes, which are shown only once.
+      requestBody:
+        description: A code from the authenticator app.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorCodeRequest"
+          text/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorCodeRequest"
+          application/*+json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorCodeRequest"
+        required: true
+      responses:
+        "200":
+          description: 2FA is on; here are the recovery codes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodesDto"
+        "400":
+          description: The body is missing or isn't valid JSON.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "409":
+          description: 2FA is already on.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: The code is wrong, or setup wasn't done.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+      security:
+        - Bearer: []
+  /api/auth/2fa/disable:
+    post:
+      tags:
+        - Two-factor authentication
+      summary: Turn off 2FA
+      requestBody:
+        description: A current code from the app, or a recovery code.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorCodeRequest"
+          text/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorCodeRequest"
+          application/*+json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorCodeRequest"
+        required: true
+      responses:
+        "204":
+          description: 2FA is off.
+        "400":
+          description: The body is missing or isn't valid JSON.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "409":
+          description: 2FA is already off.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: The code is wrong.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+      security:
+        - Bearer: []
+  /api/auth/2fa/verify:
+    post:
+      tags:
+        - Two-factor authentication
+      summary: Finish a 2FA login
+      description: |-
+        Second login step, no Bearer token needed. Send the `challengeToken` from POST /api/auth/login with either
+        a `code` from the app or a `recoveryCode`. On success, works like login: tokens in the body, refresh cookie set.
+        The challenge token is valid for 5 minutes and can be used once. Wrong codes count towards the lockout.
+      requestBody:
+        description: Challenge token and a code.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorVerifyRequest"
+          text/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorVerifyRequest"
+          application/*+json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorVerifyRequest"
+        required: true
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: The body is missing or isn't valid JSON.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "401":
+          description: Wrong code, or the challenge expired or was already used.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: Neither or both of code and recoveryCode were sent.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "429":
+          description: Too many attempts from this IP.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /api/worlds/{worldId}/articles:
+    get:
+      tags:
+        - Articles
+      summary: List the articles of a world
+      description: Paginated. List items leave out `content`; fetch a single article to get it.
+      operationId: ListArticles
+      parameters:
+        - name: worldId
+          in: path
+          description: World id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Type
+          in: query
+          description: Only articles of this type (Character, Place, Event, Organisation, Item, Lore).
+          schema:
+            type: string
+        - name: Search
+          in: query
+          description: Matches title, summary or tags.
+          schema:
+            type: string
+        - name: Tag
+          in: query
+          description: Only articles with this exact tag.
+          schema:
+            type: string
+        - name: Sort
+          in: query
+          description: title (default), updated (newest first) or startYear (earliest first).
+          schema:
+            type: string
+        - name: Page
+          in: query
+          description: 1-based page number.
+          schema:
+            type: integer
+            format: int32
+        - name: PageSize
+          in: query
+          description: Items per page, 1–100.
+          schema:
+            type: integer
+            format: int32
+        - name: ParsedType
+          in: query
+          schema:
+            $ref: "#/components/schemas/ArticleType"
+      responses:
+        "200":
+          description: A page of articles.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PagedResponseOfArticleSummaryDto"
+        "400":
+          description: A query value has the wrong type, e.g. `page=abc`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "404":
+          description: The world doesn't exist or isn't visible to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: A query value is out of range or not one of the allowed values.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+    post:
+      tags:
+        - Articles
+      summary: Create an article
+      parameters:
+        - name: worldId
+          in: path
+          description: World id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        description: The new article.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArticleRequest"
+          text/json:
+            schema:
+              $ref: "#/components/schemas/ArticleRequest"
+          application/*+json:
+            schema:
+              $ref: "#/components/schemas/ArticleRequest"
+        required: true
+      responses:
+        "201":
+          description: Created. The `Location` header points at the new article.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArticleDto"
+        "400":
+          description: The body is missing or isn't valid JSON of the right shape.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Signed in, but not the owner of the world.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: The world doesn't exist or isn't visible to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "409":
+          description: Another article in this world already has this title.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: One or more fields are invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+      security:
+        - Bearer: []
+  /api/worlds/{worldId}/articles/{articleId}:
+    get:
+      tags:
+        - Articles
+      summary: Get an article
+      description: The full article, including its Tiptap `content`.
+      operationId: GetArticle
+      parameters:
+        - name: worldId
+          in: path
+          description: World id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: articleId
+          in: path
+          description: Article id. Must belong to the world in the URL.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The article.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArticleDto"
+        "404":
+          description: The world or article doesn't exist, isn't visible, or the article belongs to another world.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+    put:
+      tags:
+        - Articles
+      summary: Update an article
+      description: Replaces every editable field.
+      parameters:
+        - name: worldId
+          in: path
+          description: World id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: articleId
+          in: path
+          description: Article id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        description: The new values.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArticleRequest"
+          text/json:
+            schema:
+              $ref: "#/components/schemas/ArticleRequest"
+          application/*+json:
+            schema:
+              $ref: "#/components/schemas/ArticleRequest"
+        required: true
+      responses:
+        "200":
+          description: The updated article.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArticleDto"
+        "400":
+          description: The body is missing or isn't valid JSON of the right shape.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Signed in, but not the owner of the world.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: The world or article doesn't exist or isn't visible to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "409":
+          description: Another article in this world already has this title.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: One or more fields are invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetails"
+      security:
+        - Bearer: []
+    delete:
+      tags:
+        - Articles
+      summary: Delete an article
+      description: Also deletes its relationships in both directions.
+      parameters:
+        - name: worldId
+          in: path
+          description: World id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: articleId
+          in: path
+          description: Article id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Signed in, but not the owner of the world.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: The world or article doesn't exist or isn't visible to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+      security:
+        - Bearer: []
+components:
+  schemas:
+    ArticleDto:
+      required:
+        - id
+        - worldId
+        - title
+        - type
+        - summary
+        - content
+        - startYear
+        - endYear
+        - tags
+        - coverImageUrl
+        - relationshipCount
+        - createdAt
+        - updatedAt
+        - _links
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        worldId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        type:
+          $ref: "#/components/schemas/ArticleType"
+        summary:
+          type:
+            - "null"
+            - string
+        content:
+          $ref: "#/components/schemas/JsonElement"
+        startYear:
+          type:
+            - "null"
+            - integer
+          format: int32
+        endYear:
+          type:
+            - "null"
+            - integer
+          format: int32
+        tags:
+          type: array
+          items:
+            type: string
+        coverImageUrl:
+          type:
+            - "null"
+            - string
+        relationshipCount:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        _links:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Link"
+      description: A full article, including its Tiptap content.
+    ArticleRefDto:
+      required:
+        - id
+        - title
+        - type
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        type:
+          $ref: "#/components/schemas/ArticleType"
+      description: Compact article reference used inside relationships and the graph.
+    ArticleRequest:
+      required:
+        - title
+        - type
+      type: object
+      properties:
+        title:
+          examples:
+            - King Juozas II
+          type: string
+          description: Title, 1–150 characters, unique within the world (ignoring case).
+        type:
+          oneOf:
+            - type: "null"
+            - description: Article type.
+              examples:
+                - Character
+              $ref: "#/components/schemas/ArticleType"
+        summary:
+          examples:
+            - The last king of Valderia to ride into battle himself.
+          type:
+            - "null"
+            - string
+          description: One or two sentences, up to 300 characters.
+        content:
+          oneOf:
+            - type: "null"
+            - description: 'Tiptap document (an object with "type": "doc"), up to 200 KB. Defaults to an empty document.'
+              examples:
+                - type: doc
+                  content:
+                    - type: paragraph
+                      content:
+                        - type: text
+                          text: Juozas was crowned at twenty-five.
+              $ref: "#/components/schemas/JsonElement"
+        startYear:
+          examples:
+            - 451
+          type:
+            - "null"
+            - integer
+          description: In-world start year (born / founded / began).
+          format: int32
+        endYear:
+          examples:
+            - 500
+          type:
+            - "null"
+            - integer
+          description: In-world end year (died / dissolved / ended). Can't be before StartYear.
+          format: int32
+        tags:
+          examples:
+            - - royalty
+              - house vardas
+          type:
+            - "null"
+            - array
+          items:
+            type: string
+          description: Up to 10 tags, each up to 30 characters. Stored in lowercase.
+        coverImageUrl:
+          examples:
+            - /images/seed/valderia-juozas-ii.jpg
+          type:
+            - "null"
+            - string
+          description: http(s) URL or a site path starting with '/'.
+      description: Body for creating or replacing an article.
+    ArticleSummaryDto:
+      required:
+        - id
+        - worldId
+        - title
+        - type
+        - summary
+        - startYear
+        - endYear
+        - tags
+        - coverImageUrl
+        - updatedAt
+        - _links
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        worldId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        type:
+          $ref: "#/components/schemas/ArticleType"
+        summary:
+          type:
+            - "null"
+            - string
+        startYear:
+          type:
+            - "null"
+            - integer
+          format: int32
+        endYear:
+          type:
+            - "null"
+            - integer
+          format: int32
+        tags:
+          type: array
+          items:
+            type: string
+        coverImageUrl:
+          type:
+            - "null"
+            - string
+        updatedAt:
+          type: string
+          format: date-time
+        _links:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Link"
+      description: An article in a list (without its content).
+    ArticleType:
+      enum:
+        - Character
+        - Place
+        - Event
+        - Organisation
+        - Item
+        - Lore
+    AuthResponse:
+      required:
+        - accessToken
+        - expiresIn
+        - user
+      type: object
+      properties:
+        accessToken:
+          type: string
+        expiresIn:
+          type: integer
+          format: int32
+        user:
+          $ref: "#/components/schemas/UserDto"
+      description: A signed-in session. The refresh token is sent separately, as an HttpOnly cookie.
+    ChangeRoleRequest:
+      required:
+        - role
+      type: object
+      properties:
+        role:
+          oneOf:
+            - type: "null"
+            - examples:
+                - Admin
+              $ref: "#/components/schemas/UserRole"
+      description: Body of PUT /api/users/{userId}/role.
+    DashboardDto:
+      required:
+        - user
+        - worlds
+        - recentArticles
+        - totals
+        - _links
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/UserDto"
+        worlds:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardWorldDto"
+        recentArticles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecentArticleDto"
+        totals:
+          $ref: "#/components/schemas/DashboardTotalsDto"
+        _links:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Link"
+      description: |-
+        The signed-in member's dashboard. Built from several entities at once: the user, their worlds,
+        their articles and the relationship counts.
+    DashboardTotalsDto:
+      required:
+        - worlds
+        - articles
+        - relationships
+      type: object
+      properties:
+        worlds:
+          type: integer
+          format: int32
+        articles:
+          type: integer
+          format: int32
+        relationships:
+          type: integer
+          format: int32
+    DashboardWorldDto:
+      required:
+        - id
+        - name
+        - visibility
+        - accentColor
+        - coverImageUrl
+        - articleCount
+        - relationshipCount
+        - lastUpdatedAt
+        - _links
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        visibility:
+          $ref: "#/components/schemas/WorldVisibility"
+        accentColor:
+          type: string
+        coverImageUrl:
+          type:
+            - "null"
+            - string
+        articleCount:
+          type: integer
+          format: int32
+        relationshipCount:
+          type: integer
+          format: int32
+        lastUpdatedAt:
+          type: string
+          format: date-time
+        _links:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Link"
+      description: One of the caller's worlds, with activity numbers.
+    GraphDto:
+      required:
+        - nodes
+        - edges
+      type: object
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/GraphNodeDto"
+        edges:
+          type: array
+          items:
+            $ref: "#/components/schemas/GraphEdgeDto"
+      description: Every article and relationship of a world.
+    GraphEdgeDto:
+      required:
+        - id
+        - source
+        - target
+        - type
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          format: uuid
+        target:
+          type: string
+          format: uuid
+        type:
+          type: string
+      description: "A graph edge: one relationship, from source to target."
+    GraphNodeDto:
+      required:
+        - id
+        - title
+        - type
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        type:
+          $ref: "#/components/schemas/ArticleType"
+      description: "A graph node: one article."
+    JsonElement: {}
+    Link:
+      required:
+        - href
+        - method
+      type: object
+      properties:
+        href:
+          type: string
+        method:
+          type: string
+      description: "A hypermedia link: where to send the request and with which HTTP method."
+    LoginRequest:
+      required:
+        - email
+        - password
+      type: object
+      properties:
+        email:
+          examples:
+            - mira@dreamweaver.dev
+          type: string
+        password:
+          examples:
+            - Mira12345
+          type: string
+      description: Body of POST /api/auth/login.
+    LoginResponse:
+      required:
+        - requiresTwoFactor
+        - challengeToken
+        - accessToken
+        - expiresIn
+        - user
+      type: object
+      properties:
+        requiresTwoFactor:
+          type: boolean
+        challengeToken:
+          type:
+            - "null"
+            - string
+        accessToken:
+          type:
+            - "null"
+            - string
+        expiresIn:
+          type:
+            - "null"
+            - integer
+          format: int32
+        user:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/UserDto"
+      description: |-
+        Result of the password step. Without 2FA this contains the tokens. With 2FA enabled it contains
+        only `requiresTwoFactor: true` and a challenge token for POST /api/auth/2fa/verify.
+    PagedResponseOfArticleSummaryDto:
+      required:
+        - items
+        - page
+        - pageSize
+        - totalCount
+        - _links
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArticleSummaryDto"
+        page:
+          type: integer
+          format: int32
+        pageSize:
+          type: integer
+          format: int32
+        totalCount:
+          type: integer
+          format: int32
+        _links:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Link"
+      description: Response envelope for every list endpoint.
+    PagedResponseOfRelationshipDto:
+      required:
+        - items
+        - page
+        - pageSize
+        - totalCount
+        - _links
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RelationshipDto"
+        page:
+          type: integer
+          format: int32
+        pageSize:
+          type: integer
+          format: int32
+        totalCount:
+          type: integer
+          format: int32
+        _links:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Link"
+      description: Response envelope for every list endpoint.
+    PagedResponseOfUserSummaryDto:
+      required:
+        - items
+        - page
+        - pageSize
+        - totalCount
+        - _links
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserSummaryDto"
+        page:
+          type: integer
+          format: int32
+        pageSize:
+          type: integer
+          format: int32
+        totalCount:
+          type: integer
+          format: int32
+        _links:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Link"
+      description: Response envelope for every list endpoint.
+    PagedResponseOfWorldSummaryDto:
+      required:
+        - items
+        - page
+        - pageSize
+        - totalCount
+        - _links
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorldSummaryDto"
+        page:
+          type: integer
+          format: int32
+        pageSize:
+          type: integer
+          format: int32
+        totalCount:
+          type: integer
+          format: int32
+        _links:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Link"
+      description: Response envelope for every list endpoint.
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type:
+            - "null"
+            - string
+        title:
+          type:
+            - "null"
+            - string
+        status:
+          type:
+            - "null"
+            - integer
+          format: int32
+        detail:
+          type:
+            - "null"
+            - string
+        instance:
+          type:
+            - "null"
+            - string
+    RecentArticleDto:
+      required:
+        - id
+        - worldId
+        - worldName
+        - title
+        - type
+        - updatedAt
+        - _links
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        worldId:
+          type: string
+          format: uuid
+        worldName:
+          type: string
+        title:
+          type: string
+        type:
+          $ref: "#/components/schemas/ArticleType"
+        updatedAt:
+          type: string
+          format: date-time
+        _links:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Link"
+      description: A recently edited article and the world it belongs to.
+    RecoveryCodesDto:
+      required:
+        - recoveryCodes
+      type: object
+      properties:
+        recoveryCodes:
+          type: array
+          items:
+            type: string
+      description: One-time recovery codes. Shown only once.
+    RegisterRequest:
+      required:
+        - email
+        - password
+        - displayName
+      type: object
+      properties:
+        email:
+          examples:
+            - reader@example.com
+          type: string
+        password:
+          examples:
+            - correct horse 42
+          type: string
+          description: At least 8 characters with at least one letter and one digit.
+        displayName:
+          examples:
+            - Rūta
+          type: string
+          description: Name shown to other users, 2–50 characters.
+      description: Body of POST /api/auth/register.
+    RelationshipDirection:
+      enum:
+        - Outgoing
+        - Incoming
+    RelationshipDto:
+      required:
+        - id
+        - worldId
+        - type
+        - description
+        - startYear
+        - endYear
+        - source
+        - target
+        - direction
+        - createdAt
+        - updatedAt
+        - _links
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        worldId:
+          type: string
+          format: uuid
+        type:
+          type: string
+        description:
+          type:
+            - "null"
+            - string
+        startYear:
+          type:
+            - "null"
+            - integer
+          format: int32
+        endYear:
+          type:
+            - "null"
+            - integer
+          format: int32
+        source:
+          $ref: "#/components/schemas/ArticleRefDto"
+        target:
+          $ref: "#/components/schemas/ArticleRefDto"
+        direction:
+          $ref: "#/components/schemas/RelationshipDirection"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        _links:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Link"
+      description: A relationship as seen from one of its two articles.
+    RelationshipRequest:
+      required:
+        - targetArticleId
+        - type
+      type: object
+      properties:
+        targetArticleId:
+          examples:
+            - c0000000-0000-0000-0000-000000000002
+          type:
+            - "null"
+            - string
+          description: The other article. Must be in the same world and not the source itself.
+          format: uuid
+        type:
+          examples:
+            - ruled
+          type: string
+          description: Relationship type, 2–64 characters. Stored in lowercase, e.g. "born_in" becomes "born in".
+        description:
+          examples:
+            - Crowned after his father's death at the Long Table.
+          type:
+            - "null"
+            - string
+          description: Optional note, up to 500 characters.
+        startYear:
+          examples:
+            - 476
+          type:
+            - "null"
+            - integer
+          description: In-world year the relationship started.
+          format: int32
+        endYear:
+          examples:
+            - 499
+          type:
+            - "null"
+            - integer
+          description: In-world year it ended. Can't be before StartYear.
+          format: int32
+      description: Body for creating or replacing a relationship. The source is always the article in the URL.
+    TwoFactorCodeRequest:
+      required:
+        - code
+      type: object
+      properties:
+        code:
+          examples:
+            - 123456
+          type: string
+      description: A code from the authenticator app (or, for disabling, a recovery code).
+    TwoFactorSetupDto:
+      required:
+        - sharedKey
+        - otpauthUri
+      type: object
+      properties:
+        sharedKey:
+          type: string
+        otpauthUri:
+          type: string
+      description: A new authenticator key. Show `otpauthUri` as a QR code, or let the user type `sharedKey`.
+    TwoFactorStatusDto:
+      required:
+        - enabled
+        - recoveryCodesLeft
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        recoveryCodesLeft:
+          type: integer
+          format: int32
+      description: Whether 2FA is on, and how many unused recovery codes are left.
+    TwoFactorVerifyRequest:
+      required:
+        - challengeToken
+      type: object
+      properties:
+        challengeToken:
+          type: string
+          description: The challenge token returned by POST /api/auth/login.
+        code:
+          examples:
+            - 123456
+          type:
+            - "null"
+            - string
+          description: 6-digit code from the authenticator app.
+        recoveryCode:
+          type:
+            - "null"
+            - string
+          description: One of the recovery codes, if the phone isn't available.
+      description: Second login step. Send either `code` or `recoveryCode`.
+    UserDto:
+      required:
+        - id
+        - email
+        - displayName
+        - role
+        - createdAt
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        displayName:
+          type: string
+        role:
+          $ref: "#/components/schemas/UserRole"
+        createdAt:
+          type: string
+          format: date-time
+      description: A user account.
+    UserRefDto:
+      required:
+        - id
+        - displayName
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+      description: Compact user reference, e.g. a world's owner.
+    UserRole:
+      enum:
+        - Member
+        - Admin
+    UserSummaryDto:
+      required:
+        - id
+        - email
+        - displayName
+        - role
+        - createdAt
+        - worldCount
+        - twoFactorEnabled
+        - _links
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        displayName:
+          type: string
+        role:
+          $ref: "#/components/schemas/UserRole"
+        createdAt:
+          type: string
+          format: date-time
+        worldCount:
+          type: integer
+          format: int32
+        twoFactorEnabled:
+          type: boolean
+        _links:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Link"
+      description: A user in the admin list.
+    ValidationProblemDetails:
+      type: object
+      properties:
+        type:
+          type:
+            - "null"
+            - string
+        title:
+          type:
+            - "null"
+            - string
+        status:
+          type:
+            - "null"
+            - integer
+          format: int32
+        detail:
+          type:
+            - "null"
+            - string
+        instance:
+          type:
+            - "null"
+            - string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    WorldDto:
+      required:
+        - id
+        - name
+        - summary
+        - description
+        - genre
+        - visibility
+        - accentColor
+        - coverImageUrl
+        - owner
+        - articleCount
+        - relationshipCount
+        - createdAt
+        - updatedAt
+        - _links
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        summary:
+          type: string
+        description:
+          type:
+            - "null"
+            - string
+        genre:
+          type:
+            - "null"
+            - string
+        visibility:
+          $ref: "#/components/schemas/WorldVisibility"
+        accentColor:
+          type: string
+        coverImageUrl:
+          type:
+            - "null"
+            - string
+        owner:
+          $ref: "#/components/schemas/UserRefDto"
+        articleCount:
+          type: integer
+          format: int32
+        relationshipCount:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        _links:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Link"
+      description: Full world details.
+    WorldRequest:
+      required:
+        - name
+        - summary
+      type: object
+      properties:
+        name:
+          examples:
+            - Valderia
+          type: string
+          description: World name, 2–100 characters.
+        summary:
+          examples:
+            - A river kingdom held together by an old crown and older grudges.
+          type: string
+          description: Short pitch shown on cards, up to 300 characters.
+        description:
+          examples:
+            - Valderia sits where the Ash and the Vael rivers meet.
+          type:
+            - "null"
+            - string
+          description: Longer description (plain text or markdown), up to 5000 characters.
+        genre:
+          examples:
+            - high fantasy
+          type:
+            - "null"
+            - string
+          description: Free-text genre, up to 50 characters.
+        visibility:
+          description: Public worlds are visible to everyone. Defaults to Private.
+          examples:
+            - Public
+          $ref: "#/components/schemas/WorldVisibility"
+        accentColor:
+          examples:
+            - "#7A2E2E"
+          type:
+            - "null"
+            - string
+          description: "Hex colour used to tint the world's pages. Defaults to #7A2E2E."
+        coverImageUrl:
+          examples:
+            - /images/seed/valderia.jpg
+          type:
+            - "null"
+            - string
+          description: http(s) URL or a site path starting with '/'.
+      description: Body for creating or replacing a world.
+    WorldSummaryDto:
+      required:
+        - id
+        - name
+        - summary
+        - genre
+        - visibility
+        - accentColor
+        - coverImageUrl
+        - owner
+        - articleCount
+        - relationshipCount
+        - updatedAt
+        - _links
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        summary:
+          type: string
+        genre:
+          type:
+            - "null"
+            - string
+        visibility:
+          $ref: "#/components/schemas/WorldVisibility"
+        accentColor:
+          type: string
+        coverImageUrl:
+          type:
+            - "null"
+            - string
+        owner:
+          $ref: "#/components/schemas/UserRefDto"
+        articleCount:
+          type: integer
+          format: int32
+        relationshipCount:
+          type: integer
+          format: int32
+        updatedAt:
+          type: string
+          format: date-time
+        _links:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Link"
+      description: A world as shown in lists and on cards.
+    WorldVisibility:
+      enum:
+        - Private
+        - Public
+  securitySchemes:
+    Bearer:
+      type: http
+      description: Access token from POST /api/auth/login, /register or /refresh. Valid for 15 minutes.
+      scheme: bearer
+      bearerFormat: JWT
+tags:
+  - name: Worlds
+  - name: Users
+  - name: Relationships
+  - name: Graph
+  - name: Dashboard
+  - name: Auth
+  - name: Two-factor authentication
+  - name: Articles
