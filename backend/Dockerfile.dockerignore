@@ -1,0 +1,11 @@
+# Used by backend/Dockerfile (context is the repo root): only the API sources and root config go in.
+*
+!.editorconfig
+!global.json
+!backend/Directory.Build.props
+!backend/Directory.Packages.props
+!backend/Dreamweaver.Api/
+backend/Dreamweaver.Api/bin/
+backend/Dreamweaver.Api/obj/
+**/*.user
+**/appsettings.*.local.json

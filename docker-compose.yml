@@ -1,0 +1,43 @@
+# Production stack: PostgreSQL + the API. Configuration comes from .env.
+# The host's nginx terminates HTTPS, serves the built frontend (frontend/dist) and proxies /api to
+# the API, which is published on 127.0.0.1 only. See docs/deploy.md.
+name: dreamweaver
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      # postgres 18 keeps its data one level down, so mount the parent folder
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    image: dreamweaver-api:latest
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # These override the local-development values in .env.
+      ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Database__MigrateOnStartup: 'true'
+      ASPNETCORE_ENVIRONMENT: Production
+    ports:
+      # Only reachable from the host itself (nginx); never exposed to the internet directly.
+      - '127.0.0.1:${API_PORT:-5080}:8080'
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
