@@ -15,6 +15,10 @@ export default defineConfig({
       clean: true,
       formatter: 'prettier',
       override: {
+        // Return the parsed body only. Errors are thrown as ApiError by the mutator.
+        fetch: {
+          includeHttpResponseReturnType: false,
+        },
         mutator: {
           path: 'src/api/http.ts',
           name: 'http',

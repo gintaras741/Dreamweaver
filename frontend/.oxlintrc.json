@@ -14,7 +14,8 @@
     "no-alert": "error",
     "react/no-danger": "error",
     "react/react-in-jsx-scope": "off",
-    "import/no-unassigned-import": "off"
+    "import/no-unassigned-import": "off",
+    "no-underscore-dangle": ["warn", { "allow": ["_links"] }]
   },
   "ignorePatterns": ["node_modules", "dist", "src/api/generated"]
 }
